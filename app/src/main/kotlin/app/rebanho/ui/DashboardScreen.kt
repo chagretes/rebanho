@@ -33,6 +33,9 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ExpandLess
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.ArrowDropDown
+import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material.icons.filled.Palette
 import androidx.compose.material.icons.filled.Settings
@@ -107,6 +110,13 @@ fun DashboardScreen(
     /** Shows the mods bar even without mods, with ＋ to make one. */
     canAddMods: Boolean = false,
     onNewMod: () -> Unit = {},
+    servers: List<app.rebanho.data.HostConfig> = emptyList(),
+    activeServer: String? = null,
+    onSwitchServer: (String) -> Unit = {},
+    onAddServer: () -> Unit = {},
+    /** Null while there's no connection: no ＋ for spaces and tabs. */
+    onNewSpace: (() -> Unit)? = null,
+    onNewTab: ((spaceId: String) -> Unit)? = null,
 ) {
     val collapsed = remember { mutableStateMapOf<String, Boolean>() }
     val rows = remember(fleet, collapsed.toMap()) {
@@ -146,11 +156,11 @@ fun DashboardScreen(
                 // A short screen (Note 8 lying down, DeX): title and link share one line, no pills.
                 Text("Rebanho", fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
                 Spacer(Modifier.width(12.dp))
-                Box(Modifier.weight(1f)) { LinkLine(link) }
+                Box(Modifier.weight(1f)) { ServerLine(link, servers, activeServer, onSwitchServer, onAddServer) }
             } else {
                 Column(Modifier.weight(1f)) {
                     Text("Rebanho", fontSize = 22.sp, fontWeight = FontWeight.SemiBold)
-                    LinkLine(link)
+                    ServerLine(link, servers, activeServer, onSwitchServer, onAddServer)
                 }
             }
             if (gamepadConnected) IconButton(onClick = onShowPadHelp) { Icon(Icons.Default.SportsEsports, stringResource(R.string.main_cd_controller), tint = Palette.accent) }
@@ -161,8 +171,12 @@ fun DashboardScreen(
         if (mods.isNotEmpty() || canAddMods) ModsBar(mods, openMod, compact, onOpenMod, onNewMod)
 
         if (fleet.terminals.isEmpty() && link is LinkState.Connected) {
-            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+            Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
                 Text(stringResource(R.string.main_no_terminals), color = Palette.muted)
+                if (onNewSpace != null) {
+                    Spacer(Modifier.height(12.dp))
+                    androidx.compose.material3.OutlinedButton(onClick = onNewSpace) { Text("＋ " + stringResource(R.string.main_new_space)) }
+                }
             }
             return@Column
         }
@@ -176,12 +190,17 @@ fun DashboardScreen(
                     count = fleet.spaces.size,
                     expanded = showSpaces,
                     onToggle = { onShowSpaces(!showSpaces) },
+                    onAdd = onNewSpace,
+                    addLabel = stringResource(R.string.main_new_space),
                 )
                 if (showSpaces) {
                     LazyColumn(state = spacesState, modifier = Modifier.weight(share).fillMaxWidth()) {
                         items(rows, key = { it.key }) { row ->
                             when (row) {
-                                is Row_.Header -> SpaceHeader(row, collapsed[row.spaceId] == true) {
+                                is Row_.Header -> SpaceHeader(
+                                    row, collapsed[row.spaceId] == true,
+                                    onAddTab = if (onNewTab != null && row.spaceId != app.rebanho.protocol.FleetLayout.OTHER_ID) ({ onNewTab(row.spaceId) }) else null,
+                                ) {
                                     collapsed[row.spaceId] = !(collapsed[row.spaceId] ?: false)
                                 }
                                 is Row_.TabLabel -> Text(
@@ -244,7 +263,7 @@ private fun agentDetail(t: Terminal, fleet: FleetUi): String {
 }
 
 @Composable
-private fun SectionHeader(title: String, count: Int, expanded: Boolean?, onToggle: (() -> Unit)?) {
+private fun SectionHeader(title: String, count: Int, expanded: Boolean?, onToggle: (() -> Unit)?, onAdd: (() -> Unit)? = null, addLabel: String = "") {
     Row(
         Modifier
             .fillMaxWidth()
@@ -254,6 +273,10 @@ private fun SectionHeader(title: String, count: Int, expanded: Boolean?, onToggl
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(title.uppercase(), color = Palette.muted, fontSize = 12.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp, modifier = Modifier.weight(1f))
+        if (onAdd != null) {
+            Icon(Icons.Default.Add, addLabel, tint = Palette.accent, modifier = Modifier.size(20.dp).clip(RoundedCornerShape(50)).clickable(onClick = onAdd))
+            Spacer(Modifier.width(14.dp))
+        }
         Text("$count", color = Palette.muted, fontSize = 12.sp)
         if (expanded != null) {
             Spacer(Modifier.width(4.dp))
@@ -337,7 +360,7 @@ private fun Pill(text: String, color: Color) {
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun SpaceHeader(h: Row_.Header, collapsed: Boolean, onToggle: () -> Unit) {
+private fun SpaceHeader(h: Row_.Header, collapsed: Boolean, onAddTab: (() -> Unit)?, onToggle: () -> Unit) {
     Row(
         Modifier
             .fillMaxWidth()
@@ -353,6 +376,10 @@ private fun SpaceHeader(h: Row_.Header, collapsed: Boolean, onToggle: () -> Unit
             Text("${h.attention}", color = if (Palette.blocked.isLight()) Color(0xFF0E1116) else Color.White, fontSize = 11.sp, fontWeight = FontWeight.Bold,
                 modifier = Modifier.clip(RoundedCornerShape(50)).background(Palette.blocked).padding(horizontal = 7.dp, vertical = 1.dp))
             Spacer(Modifier.width(6.dp))
+        }
+        if (onAddTab != null) {
+            Icon(Icons.Default.Add, stringResource(R.string.main_new_tab), tint = Palette.muted, modifier = Modifier.size(20.dp).clip(RoundedCornerShape(50)).clickable(onClick = onAddTab))
+            Spacer(Modifier.width(12.dp))
         }
         Text("${h.count}", color = Palette.muted, fontSize = 12.sp)
         if (h.spaceId != "_attention") Icon(if (collapsed) Icons.Default.ExpandMore else Icons.Default.ExpandLess, null, tint = Palette.muted)
@@ -405,6 +432,42 @@ private fun TerminalRow(t: Terminal, selected: Boolean, padCursor: Boolean, onOp
         DropdownMenu(menu, { menu = false }) {
             DropdownMenuItem(text = { Text(stringResource(R.string.main_open)) }, onClick = { menu = false; onOpen() })
             DropdownMenuItem(text = { Text(stringResource(R.string.main_interrupt)) }, onClick = { menu = false; onInterrupt() })
+        }
+    }
+}
+
+/** The link line; a tap lists the saved servers to switch to, and one more to add. */
+@Composable
+private fun ServerLine(
+    link: LinkState,
+    servers: List<app.rebanho.data.HostConfig>,
+    active: String?,
+    onSwitch: (String) -> Unit,
+    onAdd: () -> Unit,
+) {
+    var open by remember { mutableStateOf(false) }
+    Box {
+        Row(
+            Modifier.clip(rounded(6)).clickable { open = true }.padding(end = 4.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            // A name the person gave tells two servers on one Mac apart; without one, the Mac's name.
+            Box(Modifier.weight(1f, fill = false)) { LinkLine(link, servers.firstOrNull { it.id == active }?.name) }
+            Icon(Icons.Default.ArrowDropDown, stringResource(R.string.main_switch_server), tint = Palette.muted, modifier = Modifier.size(18.dp))
+        }
+        DropdownMenu(open, { open = false }) {
+            servers.forEach { sv ->
+                DropdownMenuItem(
+                    text = { Text(sv.label, fontWeight = if (sv.id == active) FontWeight.SemiBold else FontWeight.Normal) },
+                    leadingIcon = { if (sv.id == active) Icon(Icons.Default.Check, null, tint = Palette.accent) else Spacer(Modifier.size(24.dp)) },
+                    onClick = { open = false; onSwitch(sv.id) },
+                )
+            }
+            DropdownMenuItem(
+                text = { Text(stringResource(R.string.main_add_server)) },
+                leadingIcon = { Icon(Icons.Default.Add, null, tint = Palette.muted) },
+                onClick = { open = false; onAdd() },
+            )
         }
     }
 }

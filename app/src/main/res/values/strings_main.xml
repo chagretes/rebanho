@@ -110,4 +110,27 @@
         <item quantity="one">%d done</item>
         <item quantity="other">%d done</item>
     </plurals>
+    <string name="main_servers">Servers</string>
+    <string name="main_add_server">Add server</string>
+    <string name="main_manage_servers">Manage servers</string>
+    <string name="main_new_server">New server</string>
+    <string name="main_server_name_label">Name (optional)</string>
+    <string name="main_remove_server">Remove this server</string>
+    <string name="main_remove_server_confirm">Remove %1$s? Its trusted key goes with it.</string>
+    <string name="main_remove">Remove</string>
+    <string name="main_switch_server">Switch server</string>
+    <string name="main_new_space">New space</string>
+    <string name="main_new_tab">New tab</string>
+    <string name="main_new_tab_in">New tab in %1$s</string>
+    <string name="main_name_label">Name</string>
+    <string name="main_name_optional">Name (optional)</string>
+    <string name="main_folder_label">Folder (empty: home)</string>
+    <string name="main_starts_with">Starts with</string>
+    <string name="main_shell">Shell</string>
+    <string name="main_other_command">Other…</string>
+    <string name="main_command_label">Command</string>
+    <string name="main_create">Create</string>
+    <string name="main_creating">Creating…</string>
+    <string name="main_create_failed">Couldn\'t create it: %1$s</string>
+    <string name="main_created_no_terminal">Created. It shows up in the list in a moment.</string>
 </resources>

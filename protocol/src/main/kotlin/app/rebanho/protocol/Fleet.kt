@@ -165,7 +165,14 @@ object FleetLayout {
                 val members = (inLayout + labelled).filter { placed.add(it.address) }
                 if (members.isEmpty()) null
                 else TabView(tab.id, tabName(tab.name, members, index), members)
-            }
+            }.toMutableList()
+            // Terminals labelled into this space but not in the document yet (a tab just made from the phone).
+            live.filter { it.spaceId == space.id && it.address !in placed }
+                .groupBy { it.tabId ?: "" }
+                .forEach { (tabId, ts) ->
+                    ts.forEach { placed += it.address }
+                    tabs += TabView(tabId, tabName("", ts, tabs.size), ts)
+                }
             if (tabs.isNotEmpty()) {
                 spaces += SpaceView(space.id, space.name.ifBlank { space.folder.substringAfterLast('/') }, space.folder, tabs)
             }

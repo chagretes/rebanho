@@ -4,9 +4,14 @@ import android.content.Context
 import android.os.Build
 import app.rebanho.ssh.SshIdentity
 import app.rebanho.ssh.SshTarget
+import org.json.JSONArray
+import org.json.JSONObject
 import java.io.File
 
 data class HostConfig(
+    val id: String = newServerId(),
+    /** What the person calls it; empty: user@host. */
+    val name: String = "",
     val host: String = "",
     val port: Int = 22,
     val user: String = "",
@@ -16,33 +21,89 @@ data class HostConfig(
     val pinnedFingerprint: String? = null,
 ) {
     val isComplete get() = host.isNotBlank() && user.isNotBlank()
+    val label get() = name.ifBlank { if (user.isNotBlank()) "$user@$host" else host }
     fun target() = SshTarget(host.trim(), port, user.trim(), command.ifBlank { SshTarget.DEFAULT_COMMAND })
+
+    /**
+     * Whether the Herdr window on that machine shows this core: a command that picks another
+     * session (`HC_SESSION=...`) talks to a core the window doesn't, so new spaces go by labels.
+     */
+    val windowShowsCore get() = !command.contains("HC_SESSION=")
+
+    fun toJson(): JSONObject = JSONObject()
+        .put("id", id).put("name", name).put("host", host).put("port", port).put("user", user).put("command", command)
+        .put("pinnedHostKey", pinnedHostKey ?: JSONObject.NULL).put("pinnedFingerprint", pinnedFingerprint ?: JSONObject.NULL)
+
+    companion object {
+        fun fromJson(o: JSONObject) = HostConfig(
+            id = o.optString("id").ifBlank { newServerId() },
+            name = o.optString("name"),
+            host = o.optString("host"),
+            port = o.optInt("port", 22),
+            user = o.optString("user"),
+            command = o.optString("command").ifBlank { SshTarget.DEFAULT_COMMAND },
+            pinnedHostKey = o.optString("pinnedHostKey").takeIf { !o.isNull("pinnedHostKey") && it.isNotBlank() },
+            pinnedFingerprint = o.optString("pinnedFingerprint").takeIf { !o.isNull("pinnedFingerprint") && it.isNotBlank() },
+        )
+    }
 }
 
-/** Small, private storage: one host, the device key, and a few UI preferences. */
+fun newServerId() = "s" + java.lang.Long.toHexString(System.nanoTime() xor (Math.random() * Long.MAX_VALUE).toLong()).takeLast(8)
+
+/** Small, private storage: the servers, the device key, and a few UI preferences. */
 class Settings(private val context: Context) {
     private val prefs = context.getSharedPreferences("rebanho", Context.MODE_PRIVATE)
     private val keyDir = File(context.noBackupFilesDir, "ssh").apply { mkdirs() }
 
-    var host: HostConfig
-        get() = HostConfig(
-            host = prefs.getString("host", "") ?: "",
-            port = prefs.getInt("port", 22),
-            user = prefs.getString("user", "") ?: "",
-            command = prefs.getString("command", null) ?: SshTarget.DEFAULT_COMMAND,
-            pinnedHostKey = prefs.getString("pinnedHostKey", null),
-            pinnedFingerprint = prefs.getString("pinnedFingerprint", null),
-        )
-        set(v) {
-            prefs.edit()
-                .putString("host", v.host)
-                .putInt("port", v.port)
-                .putString("user", v.user)
-                .putString("command", v.command)
-                .putString("pinnedHostKey", v.pinnedHostKey)
-                .putString("pinnedFingerprint", v.pinnedFingerprint)
-                .apply()
+    /** Every saved server, in the order they were added. The first install had one, kept as is. */
+    var servers: List<HostConfig>
+        get() {
+            prefs.getString("servers", null)?.let { raw ->
+                return runCatching {
+                    val a = JSONArray(raw)
+                    (0 until a.length()).map { HostConfig.fromJson(a.getJSONObject(it)) }
+                }.getOrDefault(emptyList())
+            }
+            val legacy = HostConfig(
+                id = "s1",
+                host = prefs.getString("host", "") ?: "",
+                port = prefs.getInt("port", 22),
+                user = prefs.getString("user", "") ?: "",
+                command = prefs.getString("command", null) ?: SshTarget.DEFAULT_COMMAND,
+                pinnedHostKey = prefs.getString("pinnedHostKey", null),
+                pinnedFingerprint = prefs.getString("pinnedFingerprint", null),
+            )
+            val list = if (legacy.host.isNotBlank()) listOf(legacy) else emptyList()
+            if (list.isNotEmpty()) { servers = list; activeServer = legacy.id }
+            return list
         }
+        set(v) {
+            val a = JSONArray(); v.forEach { a.put(it.toJson()) }
+            prefs.edit().putString("servers", a.toString()).apply()
+        }
+
+    var activeServer: String?
+        get() = prefs.getString("activeServer", null)
+        set(v) = prefs.edit().putString("activeServer", v).apply()
+
+    /** The server the app connects to; setting it saves it (new or edited) and makes it the active one. */
+    var host: HostConfig
+        get() {
+            val all = servers
+            return all.firstOrNull { it.id == activeServer } ?: all.firstOrNull() ?: HostConfig(id = activeServer ?: newServerId())
+        }
+        set(v) {
+            val all = servers
+            servers = if (all.any { it.id == v.id }) all.map { if (it.id == v.id) v else it } else all + v
+            activeServer = v.id
+        }
+
+    fun removeServer(id: String) {
+        val rest = servers.filterNot { it.id == id }
+        servers = rest
+        if (activeServer == id) activeServer = rest.firstOrNull()?.id
+        prefs.edit().remove("lastTerminal:$id").apply()
+    }
 
     /** The device's Ed25519 key, made once and kept in no-backup app storage. */
     val identity: SshIdentity by lazy {
@@ -71,9 +132,10 @@ class Settings(private val context: Context) {
         get() = prefs.getBoolean("immersive", false)
         set(v) = prefs.edit().putBoolean("immersive", v).apply()
 
+    /** The terminal last open on the active server. */
     var lastTerminal: String?
-        get() = prefs.getString("lastTerminal", null)
-        set(v) = prefs.edit().putString("lastTerminal", v).apply()
+        get() = prefs.getString("lastTerminal:${host.id}", null) ?: prefs.getString("lastTerminal", null).takeIf { host.id == "s1" }
+        set(v) = prefs.edit().putString("lastTerminal:${host.id}", v).apply()
 
     /** How often each smart key was used, per program profile: "claude:esc" -> 12. */
     /** Sidebar: whether the spaces tree shows, and the share of height it takes over the agents list. */

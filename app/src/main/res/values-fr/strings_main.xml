@@ -114,4 +114,27 @@
         <item quantity="many">%d terminés</item>
         <item quantity="other">%d terminés</item>
     </plurals>
+    <string name="main_servers">Serveurs</string>
+    <string name="main_add_server">Ajouter un serveur</string>
+    <string name="main_manage_servers">Gérer les serveurs</string>
+    <string name="main_new_server">Nouveau serveur</string>
+    <string name="main_server_name_label">Nom (facultatif)</string>
+    <string name="main_remove_server">Supprimer ce serveur</string>
+    <string name="main_remove_server_confirm">Supprimer %1$s ? Sa clé de confiance part avec lui.</string>
+    <string name="main_remove">Supprimer</string>
+    <string name="main_switch_server">Changer de serveur</string>
+    <string name="main_new_space">Nouvel espace</string>
+    <string name="main_new_tab">Nouvel onglet</string>
+    <string name="main_new_tab_in">Nouvel onglet dans %1$s</string>
+    <string name="main_name_label">Nom</string>
+    <string name="main_name_optional">Nom (facultatif)</string>
+    <string name="main_folder_label">Dossier (vide : home)</string>
+    <string name="main_starts_with">Démarre avec</string>
+    <string name="main_shell">Shell</string>
+    <string name="main_other_command">Autre…</string>
+    <string name="main_command_label">Commande</string>
+    <string name="main_create">Créer</string>
+    <string name="main_creating">Création…</string>
+    <string name="main_create_failed">Création impossible : %1$s</string>
+    <string name="main_created_no_terminal">Créé. Il apparaît dans la liste dans un instant.</string>
 </resources>

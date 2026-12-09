@@ -100,4 +100,5 @@
         <item quantity="other">%d waiting for you</item>
     </plurals>
     <string name="core_other_space">Other</string>
+    <string name="core_not_connected">Not connected</string>
 </resources>

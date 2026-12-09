@@ -77,6 +77,12 @@ class MainActivity : ComponentActivity() {
     private var showDashboardNarrow by mutableStateOf(true)
     private var showSetup by mutableStateOf(false)
     private var showAppearance by mutableStateOf(false)
+    /** Settings opened from "Add server": it starts on a blank server. */
+    private var setupNew by mutableStateOf(false)
+    /** The create dialog: "" for a new space, else the id of the space that gets a tab. */
+    private var creating by mutableStateOf<String?>(null)
+    /** A terminal just made, to open once it's in the list. */
+    private var pendingOpen by mutableStateOf<String?>(null)
     private var paletteOpen by mutableStateOf(false)
     private var padHelp by mutableStateOf(false)
     private var padCursor by mutableStateOf<String?>(null)
@@ -287,6 +293,42 @@ class MainActivity : ComponentActivity() {
         val connection by app.repo.connection.collectAsState()
         val mods by app.repo.mods.collectAsState()
         val modsHome by app.repo.modsHome.collectAsState()
+        val servers by app.repo.servers.collectAsState()
+        val activeServer by app.repo.activeServer.collectAsState()
+        // Up here, not in the dashboard: the keyboard can switch layouts and rebuild the dashboard.
+        creating?.let { target ->
+            val createdLater = stringResource(R.string.main_created_no_terminal)
+            val done: (String?) -> Unit = { address ->
+                creating = null
+                if (address != null) pendingOpen = address
+                else Toast.makeText(this, createdLater, Toast.LENGTH_SHORT).show()
+            }
+            val space = fleet.spaces.firstOrNull { it.id == target }
+            when {
+                connection == null -> creating = null
+                target.isEmpty() -> CreateDialog(stringResource(R.string.main_new_space), askFolder = true, onDismiss = { creating = null },
+                    create = { n, f, c -> app.repo.newSpace(n, f, c) }, onCreated = done)
+                space != null -> CreateDialog(stringResource(R.string.main_new_tab_in, space.name), askFolder = false, onDismiss = { creating = null },
+                    create = { n, _, c -> app.repo.newTab(space, n, c) }, onCreated = done)
+                else -> creating = null
+            }
+        }
+        LaunchedEffect(fleet, pendingOpen) {
+            val want = pendingOpen ?: return@LaunchedEffect
+            if (fleet.find(want) != null) { pendingOpen = null; open(want) }
+        }
+
+        // Another server: its terminals have other addresses, so pick up where that one was left.
+        var seenServer by remember { mutableStateOf(activeServer) }
+        LaunchedEffect(activeServer) {
+            if (activeServer != seenServer) {
+                seenServer = activeServer
+                selected = app.settings.lastTerminal
+                padCursor = null
+                openMod = null
+                showDashboardNarrow = true
+            }
+        }
         // New or changed mods (an agent finishing one on the Mac) show up within 30 s.
         LaunchedEffect(connection?.generation) {
             while (connection != null) {
@@ -322,8 +364,8 @@ class MainActivity : ComponentActivity() {
             return
         }
         if (link is LinkState.NotConfigured || showSetup) {
-            SetupScreen(onBack = if (link is LinkState.NotConfigured) null else ({ showSetup = false }))
-            BackHandler(enabled = showSetup) { showSetup = false }
+            SetupScreen(onBack = if (link is LinkState.NotConfigured) null else ({ showSetup = false; setupNew = false }), startNew = setupNew)
+            BackHandler(enabled = showSetup) { showSetup = false; setupNew = false }
             return
         }
 
@@ -361,6 +403,12 @@ class MainActivity : ComponentActivity() {
                         },
                         canAddMods = connection != null && modsHome != null,
                         onNewMod = { newModOpen = true; app.repo.refreshMods() },
+                        servers = servers,
+                        activeServer = activeServer,
+                        onSwitchServer = { app.repo.switchServer(it) },
+                        onAddServer = { setupNew = true; showSetup = true },
+                        onNewSpace = if (connection != null) ({ creating = "" }) else null,
+                        onNewTab = if (connection != null) ({ creating = it }) else null,
                     )
                 }
             }

@@ -19,6 +19,11 @@ terminals run in a native emulator, with shortcuts for what you use most with ag
 
 - **Dashboard with spaces and agents** side by side with the terminal (adjustable divider), with
   each agent's state: working, asking for permission, done.
+- **New spaces and tabs** from the phone: ＋ next to SPACES makes a space (name, folder, and
+  a shell or an agent such as `claude`); ＋ next to a space adds a tab to it. With the Herdr
+  window open on that computer it shows up there too, named, without moving you.
+- **Several servers:** save as many computers as you like and switch between them from the
+  connection line at the top of the dashboard. Each keeps its own trusted host key.
 - **Native terminal** with a shortcut bar: Ctrl, Alt, Esc, Tab, arrows, and the usual permission
   answers (yes, always, no) when an agent asks.
 - **Send images** from the gallery or camera into a terminal.

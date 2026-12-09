@@ -5,6 +5,9 @@ import kotlinx.serialization.json.buildJsonArray
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.decodeFromJsonElement
 import kotlinx.serialization.json.put
+import kotlinx.serialization.json.contentOrNull
+import kotlinx.serialization.json.intOrNull
+import kotlinx.serialization.json.jsonPrimitive
 import java.util.Base64
 
 /** Typed calls on top of [HcConnection]. */
@@ -64,9 +67,11 @@ class HcApi(val conn: HcConnection) {
         return HcJson.decodeFromJsonElement(r)
     }
 
-    suspend fun run(argv: List<String>, cwd: String? = null, name: String? = null, labels: Map<String, String> = emptyMap()): Terminal {
+    /** Starts a terminal: [argv] as given, else [line] in the machine's shell, else just the shell. */
+    suspend fun run(argv: List<String>, cwd: String? = null, name: String? = null, labels: Map<String, String> = emptyMap(), line: String? = null): Terminal {
         val r = conn.call("terminal.run", buildJsonObject {
-            put("argv", buildJsonArray { argv.forEach { add(kotlinx.serialization.json.JsonPrimitive(it)) } })
+            if (argv.isNotEmpty()) put("argv", buildJsonArray { argv.forEach { add(kotlinx.serialization.json.JsonPrimitive(it)) } })
+            line?.let { put("line", it) }
             cwd?.let { put("cwd", it) }
             name?.let { put("name", it) }
             if (labels.isNotEmpty()) put("labels", buildJsonObject { labels.forEach { (k, v) -> put(k, v) } })
@@ -74,6 +79,16 @@ class HcApi(val conn: HcConnection) {
         val obj = r as JsonObject
         val record = obj["terminal"] ?: r
         return HcJson.decodeFromJsonElement(Terminal.serializer(), record)
+    }
+
+    /** Runs a program on the core's machine without a terminal; a nonzero exit is a result, not an error. */
+    suspend fun exec(argv: List<String>, timeoutSeconds: Int = 30): ExecOutput {
+        val r = conn.call("machine.exec", buildJsonObject {
+            put("argv", buildJsonArray { argv.forEach { add(kotlinx.serialization.json.JsonPrimitive(it)) } })
+            put("timeout", timeoutSeconds)
+        }) as JsonObject
+        fun text(key: String) = r[key]?.jsonPrimitive?.contentOrNull?.let { String(Base64.getDecoder().decode(it)) } ?: ""
+        return ExecOutput(r["code"]?.jsonPrimitive?.intOrNull, text("stdout"), text("stderr"))
     }
 
     suspend fun kill(terminal: String) {
@@ -164,4 +179,8 @@ class HcStream internal constructor(
         // The core answers with an empty CLOSE, which reaches the sink's onClose.
         runCatching { conn.sendFrame(channel, FrameKind.CLOSE, ByteArray(0)) }
     }
+}
+
+data class ExecOutput(val code: Int?, val stdout: String, val stderr: String) {
+    val ok get() = code == 0
 }

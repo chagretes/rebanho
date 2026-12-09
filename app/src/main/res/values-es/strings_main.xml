@@ -114,4 +114,27 @@
         <item quantity="many">%d listos</item>
         <item quantity="other">%d listos</item>
     </plurals>
+    <string name="main_servers">Servidores</string>
+    <string name="main_add_server">Añadir servidor</string>
+    <string name="main_manage_servers">Gestionar servidores</string>
+    <string name="main_new_server">Nuevo servidor</string>
+    <string name="main_server_name_label">Nombre (opcional)</string>
+    <string name="main_remove_server">Quitar este servidor</string>
+    <string name="main_remove_server_confirm">¿Quitar %1$s? Su clave de confianza se va con él.</string>
+    <string name="main_remove">Quitar</string>
+    <string name="main_switch_server">Cambiar de servidor</string>
+    <string name="main_new_space">Nuevo space</string>
+    <string name="main_new_tab">Nueva pestaña</string>
+    <string name="main_new_tab_in">Nueva pestaña en %1$s</string>
+    <string name="main_name_label">Nombre</string>
+    <string name="main_name_optional">Nombre (opcional)</string>
+    <string name="main_folder_label">Carpeta (vacío: home)</string>
+    <string name="main_starts_with">Empieza con</string>
+    <string name="main_shell">Shell</string>
+    <string name="main_other_command">Otro…</string>
+    <string name="main_command_label">Comando</string>
+    <string name="main_create">Crear</string>
+    <string name="main_creating">Creando…</string>
+    <string name="main_create_failed">No se pudo crear: %1$s</string>
+    <string name="main_created_no_terminal">Creado. Aparece en la lista en un momento.</string>
 </resources>

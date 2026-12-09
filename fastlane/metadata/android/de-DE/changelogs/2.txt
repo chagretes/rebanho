@@ -1,0 +1,1 @@
+Mehrere Server, oben im Dashboard umschaltbar. Neue Spaces und Tabs vom Handy aus, mit einer Shell oder einem Agenten.

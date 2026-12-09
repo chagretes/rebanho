@@ -59,19 +59,30 @@ import app.rebanho.L10n
 import app.rebanho.R
 import app.rebanho.RebanhoApp
 import app.rebanho.data.HostConfig
+import app.rebanho.data.newServerId
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.foundation.border
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.width
 import app.rebanho.data.LinkState
 import app.rebanho.ssh.SshTarget
 
 @Composable
-fun SetupScreen(onBack: (() -> Unit)?) {
+fun SetupScreen(onBack: (() -> Unit)?, startNew: Boolean = false) {
     val app = RebanhoApp.instance
     val context = LocalContext.current
-    val current = remember { app.settings.host }
-    var host by remember { mutableStateOf(current.host) }
-    var port by remember { mutableStateOf(current.port.toString()) }
-    var user by remember { mutableStateOf(current.user) }
-    var command by remember { mutableStateOf(current.command) }
-    var advanced by remember { mutableStateOf(current.command != SshTarget.DEFAULT_COMMAND) }
+    val servers by app.repo.servers.collectAsState()
+    val active by app.repo.activeServer.collectAsState()
+    // The server being edited: the connected one, or a new one when asked for.
+    var editing by rememberSaveable { mutableStateOf(if (startNew) newServerId() else app.settings.host.id) }
+    val current = remember(editing, servers) { servers.firstOrNull { it.id == editing } ?: HostConfig(id = editing) }
+    var name by remember(editing) { mutableStateOf(current.name) }
+    var host by remember(editing) { mutableStateOf(current.host) }
+    var port by remember(editing) { mutableStateOf(current.port.toString()) }
+    var user by remember(editing) { mutableStateOf(current.user) }
+    var command by remember(editing) { mutableStateOf(current.command) }
+    var advanced by remember(editing) { mutableStateOf(current.command != SshTarget.DEFAULT_COMMAND) }
+    var removing by remember { mutableStateOf<HostConfig?>(null) }
     var keepConnected by remember { mutableStateOf(app.settings.keepConnected) }
     val link by app.repo.link.collectAsState()
     val pubKey = remember { app.settings.identity.authorizedKeysLine }
@@ -91,6 +102,32 @@ fun SetupScreen(onBack: (() -> Unit)?) {
                 Text(stringResource(R.string.main_setup_title), fontSize = 24.sp, fontWeight = FontWeight.SemiBold)
             }
             Text(stringResource(R.string.main_setup_intro), color = Palette.muted)
+
+            // Every saved server; tap one to edit it, ＋ for another.
+            if (servers.isNotEmpty()) {
+                Text(stringResource(R.string.main_servers).uppercase(), color = Palette.muted, fontSize = 12.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
+                Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    servers.forEach { sv ->
+                        val on = sv.id == editing
+                        Row(
+                            Modifier.clip(rounded(10))
+                                .background(if (on) Palette.accent.copy(alpha = 0.2f) else Palette.surface2)
+                                .clickable { editing = sv.id }
+                                .padding(horizontal = 12.dp, vertical = 8.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            if (sv.id == active) { StatusDot(if (link is LinkState.Connected) "done" else "working", 7.dp); Spacer(Modifier.width(6.dp)) }
+                            Text(sv.label, color = if (on) Palette.accent else Palette.text, fontSize = 14.sp, maxLines = 1)
+                        }
+                    }
+                    val isNew = servers.none { it.id == editing }
+                    Text(
+                        "＋ " + stringResource(R.string.main_new_server), color = if (isNew) Palette.accent else Palette.muted, fontSize = 14.sp, maxLines = 1,
+                        modifier = Modifier.clip(rounded(10)).border(1.dp, if (isNew) Palette.accent else Palette.line, rounded(10))
+                            .clickable { if (!isNew) editing = newServerId() }.padding(horizontal = 12.dp, vertical = 8.dp),
+                    )
+                }
+            }
 
             Step("1", stringResource(R.string.main_step1_title)) {
                 Text(stringResource(R.string.main_step1_body), color = Palette.muted)
@@ -121,6 +158,13 @@ fun SetupScreen(onBack: (() -> Unit)?) {
             }
 
             Step("3", stringResource(R.string.main_step3_title)) {
+                OutlinedTextField(
+                    name, { name = it },
+                    label = { Text(stringResource(R.string.main_server_name_label)) },
+                    placeholder = { Text(if (user.isNotBlank() && host.isNotBlank()) "$user@$host" else "") },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth(),
+                )
                 OutlinedTextField(
                     host, { host = it.trim() },
                     label = { Text(stringResource(R.string.main_host_label)) },
@@ -173,11 +217,15 @@ fun SetupScreen(onBack: (() -> Unit)?) {
                 enabled = host.isNotBlank() && user.isNotBlank(),
                 onClick = {
                     app.repo.updateHost(
-                        HostConfig(host = host, port = port.toIntOrNull() ?: 22, user = user, command = command.ifBlank { SshTarget.DEFAULT_COMMAND })
+                        current.copy(name = name.trim(), host = host, port = port.toIntOrNull() ?: 22, user = user, command = command.ifBlank { SshTarget.DEFAULT_COMMAND })
                     )
                 },
                 modifier = Modifier.fillMaxWidth().height(52.dp),
             ) { Text(stringResource(R.string.main_connect), fontSize = 16.sp) }
+
+            if (servers.any { it.id == editing }) {
+                TextButton(onClick = { removing = current }) { Text(stringResource(R.string.main_remove_server), color = Palette.error) }
+            }
 
             LinkLine(link)
             Spacer(Modifier.height(24.dp))
@@ -185,6 +233,21 @@ fun SetupScreen(onBack: (() -> Unit)?) {
     }
 
     HostKeyDialogs(link)
+
+    removing?.let { sv ->
+        AlertDialog(
+            onDismissRequest = { removing = null },
+            text = { Text(stringResource(R.string.main_remove_server_confirm, sv.label)) },
+            confirmButton = {
+                TextButton(onClick = {
+                    removing = null
+                    app.repo.removeServer(sv.id)
+                    editing = app.settings.host.id
+                }) { Text(stringResource(R.string.main_remove), color = Palette.error) }
+            },
+            dismissButton = { TextButton(onClick = { removing = null }) { Text(stringResource(R.string.main_cancel)) } },
+        )
+    }
 }
 
 @Composable
@@ -207,9 +270,9 @@ private fun Step(n: String, title: String, content: @Composable () -> Unit) {
 }
 
 @Composable
-fun LinkLine(link: LinkState) {
+fun LinkLine(link: LinkState, serverName: String? = null) {
     val (color, text) = when (link) {
-        is LinkState.Connected -> Palette.accent to stringResource(R.string.main_link_connected, link.coreName)
+        is LinkState.Connected -> Palette.accent to stringResource(R.string.main_link_connected, serverName?.takeIf { it.isNotBlank() } ?: link.coreName)
         is LinkState.Connecting -> Palette.working to
             if (link.attempt > 1) stringResource(R.string.main_link_connecting_attempt, link.attempt) else stringResource(R.string.main_link_connecting)
         is LinkState.Failed -> Palette.error to stringResource(R.string.main_link_failed, link.message, link.retryInSeconds)

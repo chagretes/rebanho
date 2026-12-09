@@ -57,6 +57,22 @@ class FleetStateTest {
     }
 
     @Test
+    fun labelledTabJoinsItsDocumentSpace() {
+        fun term(id: String, labels: String) = HcJson.decodeFromString(Terminal.serializer(), t7.replace("\"t7\"", "\"$id\"").replace("{}", labels))
+        val a = term("t1", """{"herdr.space":"sp1","herdr.tab":"tb1"}""")
+        val b = term("t2", """{"herdr.space":"sp1","herdr.tab":"new1","where":"wm / logs"}""")
+        val c = term("t3", """{"herdr.space":"rbx","herdr.tab":"rbt","where":"api / main"}""")
+        val doc = HcJson.decodeFromString(
+            HerdrAppDoc.serializer(),
+            """{"spaces":[{"id":"sp1","name":"wm","folder":"/c/wm","tabs":[{"id":"tb1","name":"","root":{"type":"row","children":[{"type":"block","content":{"terminal":"t1"}}]}}]}]}"""
+        )
+        val spaces = FleetLayout.group(listOf(a, b, c), doc)
+        assertEquals(listOf("wm", "api"), spaces.map { it.name })
+        assertEquals(listOf("1", "logs"), spaces[0].tabs.map { it.name })
+        assertEquals(listOf("main"), spaces[1].tabs.map { it.name })
+    }
+
+    @Test
     fun groupsByLayoutDocument() {
         val a = HcJson.decodeFromString(Terminal.serializer(), t7.replace("\"t7\"", "\"t1\"").replace("{}", """{"herdr.space":"sp1","herdr.tab":"tb1"}"""))
         val b = HcJson.decodeFromString(Terminal.serializer(), t7.replace("\"t7\"", "\"t2\""))

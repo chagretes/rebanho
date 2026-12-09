@@ -30,6 +30,10 @@ import kotlinx.coroutines.flow.onSubscription
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.selects.select
 import kotlinx.coroutines.withTimeoutOrNull
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.flow.first
+import org.json.JSONArray
+import org.json.JSONObject
 
 sealed interface LinkState {
     data object NotConfigured : LinkState
@@ -163,19 +167,128 @@ class HerdrRepository(private val settings: Settings, private val scope: Corouti
         if (!isRunning) start() else wake.trySend(Unit)
     }
 
+    private val _servers = MutableStateFlow(settings.servers)
+    /** The saved servers; the dashboard switches between them. */
+    val servers: StateFlow<List<HostConfig>> = _servers.asStateFlow()
+
+    private val _activeServer = MutableStateFlow(settings.host.id)
+    val activeServer: StateFlow<String> = _activeServer.asStateFlow()
+
+    /** Saves a server (new or edited) and connects to it. */
     fun updateHost(config: HostConfig) {
-        val old = settings.host
-        val sameServer = old.host == config.host && old.port == config.port
-        settings.host = if (sameServer) config.copy(pinnedHostKey = old.pinnedHostKey, pinnedFingerprint = old.pinnedFingerprint)
+        val old = settings.servers.firstOrNull { it.id == config.id }
+        val sameServer = old != null && old.host == config.host && old.port == config.port
+        val switching = config.id != settings.host.id
+        settings.host = if (sameServer) config.copy(pinnedHostKey = old!!.pinnedHostKey, pinnedFingerprint = old.pinnedFingerprint)
         else config.copy(pinnedHostKey = null, pinnedFingerprint = null)
+        reconnect(switching)
+    }
+
+    /** Connects to another saved server; what was on screen goes away with the old one. */
+    fun switchServer(id: String) {
+        if (id == settings.host.id && isRunning) return
+        settings.activeServer = id
+        reconnect(true)
+    }
+
+    fun removeServer(id: String) {
+        val wasActive = id == settings.host.id
+        settings.removeServer(id)
+        if (wasActive) reconnect(true) else _servers.value = settings.servers
+    }
+
+    private fun reconnect(otherServer: Boolean) {
         stop()
+        if (otherServer) {
+            _fleet.value = FleetUi()
+            _mods.value = emptyList()
+            _modsHome.value = null
+        }
+        home = null
+        _servers.value = settings.servers
+        _activeServer.value = settings.host.id
         start()
     }
 
     fun trustHostKey(seen: HostKeySeen) {
         settings.host = settings.host.copy(pinnedHostKey = seen.base64, pinnedFingerprint = seen.fingerprint)
+        _servers.value = settings.servers
         stop()
         start()
+    }
+
+    // ---- New spaces and tabs ----
+
+    private var home: String? = null
+
+    /**
+     * Makes a space with one tab. With the Herdr window showing this core, the window makes it
+     * (named, in its sidebar, without moving the person there); otherwise a terminal labelled
+     * into a new space. Returns the new terminal's address when it shows up.
+     */
+    suspend fun newSpace(name: String, folder: String, command: String): String? = withContext(Dispatchers.IO) {
+        val api = requireApi()
+        val dir = expand(api, folder)
+        val before = _fleet.value.terminals.mapTo(HashSet()) { it.address }
+        if (settings.host.windowShowsCore) {
+            val args = JSONObject().put("focus", false)
+            if (name.isNotBlank()) args.put("name", name.trim())
+            dir?.let { args.put("folder", it) }
+            splitCommand(command)?.let { args.put("argv", JSONArray(it)) }
+            if (window(api, "space.new", args)) return@withContext waitForNew(before)
+        }
+        val spaceId = "rb" + newServerId().drop(1)
+        val tabId = "rt" + newServerId().drop(1)
+        api.run(
+            emptyList(), cwd = dir, line = command.trim().ifBlank { null },
+            labels = mapOf("herdr.space" to spaceId, "herdr.tab" to tabId, "where" to name.trim().ifBlank { dir?.substringAfterLast('/') ?: "~" }),
+        ).address
+    }
+
+    /** Makes a tab in [space], starting where the space's terminals start. */
+    suspend fun newTab(space: SpaceView, name: String, command: String): String? = withContext(Dispatchers.IO) {
+        val api = requireApi()
+        val dir = space.folder.ifBlank { null } ?: space.terminals.firstOrNull()?.cwd
+        val before = _fleet.value.terminals.mapTo(HashSet()) { it.address }
+        if (settings.host.windowShowsCore) {
+            val args = JSONObject().put("space", space.id).put("focus", false)
+            if (name.isNotBlank()) args.put("name", name.trim())
+            dir?.let { args.put("folder", it) }
+            splitCommand(command)?.let { args.put("argv", JSONArray(it)) }
+            if (window(api, "tab.new", args)) return@withContext waitForNew(before)
+        }
+        val tabId = "rt" + newServerId().drop(1)
+        api.run(
+            emptyList(), cwd = dir, line = command.trim().ifBlank { null },
+            labels = mapOf("herdr.space" to space.id, "herdr.tab" to tabId, "where" to listOf(space.name, name.trim()).filter { it.isNotBlank() }.joinToString(" / ")),
+        ).address
+    }
+
+    private fun requireApi(): HcApi = _connection.value?.api ?: throw java.io.IOException(L10n.str(R.string.core_not_connected))
+
+    /** Runs `herdr-app do <command> <json>` on the machine; false when there's no window (or no Herdr). */
+    private suspend fun window(api: HcApi, command: String, args: JSONObject): Boolean {
+        val script = "h=\$(command -v herdr-app 2>/dev/null) || h=\"\$HOME/.local/bin/herdr-app\"; " +
+            "[ -x \"\$h\" ] || exit 127; exec \"\$h\" do \"\$1\" \"\$2\""
+        val out = runCatching { api.exec(listOf("sh", "-c", script, "sh", command, args.toString()), 20) }.getOrNull() ?: return false
+        if (!out.ok || out.stdout.trimStart().startsWith("{\"error\"")) {
+            Log.i(TAG, "herdr-app $command: ${out.code} ${(out.stderr + out.stdout).take(300)}")
+            return false
+        }
+        return true
+    }
+
+    /** The terminal the window just made: the first new address within a few seconds. */
+    private suspend fun waitForNew(before: Set<String>): String? = withTimeoutOrNull(8_000) {
+        _fleet.first { f -> f.terminals.any { it.address !in before } }.terminals.first { it.address !in before }.address
+    }
+
+    private suspend fun expand(api: HcApi, folder: String): String? {
+        val f = folder.trim()
+        if (f.isEmpty()) return null
+        if (f != "~" && !f.startsWith("~/")) return f
+        val h = home ?: api.exec(listOf("sh", "-c", "printf %s \"\$HOME\"")).stdout.trim().also { home = it }
+        return h + f.removePrefix("~")
     }
 
     private suspend fun runLoop() {
@@ -308,4 +421,23 @@ class HerdrRepository(private val settings: Settings, private val scope: Corouti
         private const val TAG = "Rebanho"
         private val BACKOFF = listOf(1, 2, 4, 8, 15, 30)
     }
+}
+
+/** A command line as argv, with '…' and "…" quoting; null for none (the shell). */
+fun splitCommand(line: String): List<String>? {
+    val out = mutableListOf<String>()
+    val cur = StringBuilder()
+    var quote: Char? = null
+    var any = false
+    for (c in line.trim()) {
+        when {
+            quote != null && c == quote -> quote = null
+            quote != null -> cur.append(c)
+            c == '\'' || c == '"' -> { quote = c; any = true }
+            c.isWhitespace() -> { if (cur.isNotEmpty() || any) out += cur.toString(); cur.clear(); any = false }
+            else -> cur.append(c)
+        }
+    }
+    if (cur.isNotEmpty() || any) out += cur.toString()
+    return out.ifEmpty { null }
 }

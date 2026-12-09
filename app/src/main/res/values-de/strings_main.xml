@@ -110,4 +110,27 @@
         <item quantity="one">%d fertig</item>
         <item quantity="other">%d fertig</item>
     </plurals>
+    <string name="main_servers">Server</string>
+    <string name="main_add_server">Server hinzufügen</string>
+    <string name="main_manage_servers">Server verwalten</string>
+    <string name="main_new_server">Neuer Server</string>
+    <string name="main_server_name_label">Name (optional)</string>
+    <string name="main_remove_server">Diesen Server entfernen</string>
+    <string name="main_remove_server_confirm">%1$s entfernen? Sein vertrauter Schlüssel wird mit entfernt.</string>
+    <string name="main_remove">Entfernen</string>
+    <string name="main_switch_server">Server wechseln</string>
+    <string name="main_new_space">Neuer Space</string>
+    <string name="main_new_tab">Neuer Tab</string>
+    <string name="main_new_tab_in">Neuer Tab in %1$s</string>
+    <string name="main_name_label">Name</string>
+    <string name="main_name_optional">Name (optional)</string>
+    <string name="main_folder_label">Ordner (leer: Home)</string>
+    <string name="main_starts_with">Startet mit</string>
+    <string name="main_shell">Shell</string>
+    <string name="main_other_command">Andere…</string>
+    <string name="main_command_label">Befehl</string>
+    <string name="main_create">Erstellen</string>
+    <string name="main_creating">Wird erstellt…</string>
+    <string name="main_create_failed">Konnte nicht erstellt werden: %1$s</string>
+    <string name="main_created_no_terminal">Erstellt. Es erscheint gleich in der Liste.</string>
 </resources>

@@ -19,6 +19,11 @@ terminais rodam num emulador nativo, com atalhos para o que mais se usa com agen
 
 - **Painel com spaces e agentes** lado a lado com o terminal (divisória ajustável), com o estado
   de cada agente: trabalhando, pedindo permissão, terminado.
+- **Spaces e tabs novos** pelo celular: o ＋ ao lado de SPACES cria um space (nome, pasta, e um
+  shell ou um agente como `claude`); o ＋ ao lado de um space adiciona uma tab nele. Com a janela
+  do Herdr aberta naquele computador, ele aparece lá também, com nome, sem tirar você de onde está.
+- **Vários servidores:** salve quantos computadores quiser e troque entre eles pela linha de
+  conexão no topo do painel. Cada um guarda a sua própria chave confiada.
 - **Terminal nativo** com barra de atalhos: Ctrl, Alt, Esc, Tab, setas, e as respostas
   comuns de permissão dos agentes (sim, sempre, não) quando eles pedem.
 - **Mandar imagens** da galeria ou da câmera para o terminal.
