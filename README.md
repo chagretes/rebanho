@@ -15,6 +15,18 @@ Rebanho ("flock" in Portuguese) talks straight to herdr-core on your computer ov
 (`hc connect`) and shows spaces, terminals and agents in a dashboard made for tall screens. The
 terminals run in a native emulator, with shortcuts for what you use most with agents.
 
+<p align="center">
+  <img src="fastlane/metadata/android/en-US/images/phoneScreenshots/1.png" alt="Dashboard with spaces and agents" width="250">
+  <img src="fastlane/metadata/android/en-US/images/phoneScreenshots/2.png" alt="Terminal with permission shortcuts" width="250">
+  <img src="fastlane/metadata/android/en-US/images/phoneScreenshots/3.png" alt="A mobile mod" width="250">
+</p>
+
+<p align="center">
+  <img src="fastlane/metadata/android/en-US/images/phoneScreenshots/4.png" alt="Appearance settings" width="250">
+  <img src="fastlane/metadata/android/en-US/images/phoneScreenshots/5.png" alt="Catppuccin Mocha with the sheep backdrop" width="250">
+  <img src="fastlane/metadata/android/en-US/images/phoneScreenshots/6.png" alt="A light theme" width="250">
+</p>
+
 ## What it does
 
 - **Dashboard with spaces and agents** side by side with the terminal (adjustable divider), with

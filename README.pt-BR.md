@@ -15,6 +15,18 @@ O Rebanho conversa direto com o herdr-core do seu computador pelo SSH (`hc conne
 spaces, terminais e agentes num painel pensado para telas altas como a do Galaxy Note 8. Os
 terminais rodam num emulador nativo, com atalhos para o que mais se usa com agentes.
 
+<p align="center">
+  <img src="fastlane/metadata/android/en-US/images/phoneScreenshots/1.png" alt="Painel com spaces e agentes" width="250">
+  <img src="fastlane/metadata/android/en-US/images/phoneScreenshots/2.png" alt="Terminal com atalhos de permissão" width="250">
+  <img src="fastlane/metadata/android/en-US/images/phoneScreenshots/3.png" alt="Um mod do celular" width="250">
+</p>
+
+<p align="center">
+  <img src="fastlane/metadata/android/en-US/images/phoneScreenshots/4.png" alt="Aparência" width="250">
+  <img src="fastlane/metadata/android/en-US/images/phoneScreenshots/5.png" alt="Catppuccin Mocha com o fundo de ovelhas" width="250">
+  <img src="fastlane/metadata/android/en-US/images/phoneScreenshots/6.png" alt="Um tema claro" width="250">
+</p>
+
 ## O que ele faz
 
 - **Painel com spaces e agentes** lado a lado com o terminal (divisória ajustável), com o estado
