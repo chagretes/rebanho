@@ -1,0 +1,3 @@
+• Configuration initiale plus simple : saisissez une fois le mot de passe de l'ordinateur et l'app installe sa propre clé (le mot de passe n'est jamais enregistré).
+• Trouve les ordinateurs avec la session à distance sur le réseau local.
+• « Ajouter la clé à la main » copie maintenant la commande complète à lancer dans le Terminal.

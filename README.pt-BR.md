@@ -64,9 +64,11 @@ certificado que o assina é:
 
 1. No Mac: instale o [herdr](https://github.com/herdrdev/herdr) (o comando `hc` precisa
    existir) e ligue o **Login Remoto** em Ajustes do Sistema › Geral › Compartilhamento.
-2. No app: informe o host (IP, `nome.local` ou endereço do Tailscale), a porta e o usuário.
-3. O app gera uma chave SSH só dele. Cole a linha mostrada no fim de `~/.ssh/authorized_keys`
-   no Mac (o botão Copiar/Compartilhar ajuda).
+2. No app: escolha o Mac entre os encontrados na rede (ou digite o host: IP, `nome.local` ou
+   endereço do Tailscale) e o usuário.
+3. Digite a senha do Mac uma vez: o app entra com ela, adiciona a própria chave SSH em
+   `~/.ssh/authorized_keys` e esquece a senha. Dali em diante usa só a chave. Se preferir não
+   digitar a senha, "Ou adicione a chave à mão" mostra um comando para rodar no Terminal.
 4. Na primeira conexão, confirme a impressão digital da chave do Mac. Se ela mudar depois, o
    app avisa antes de conectar.
 

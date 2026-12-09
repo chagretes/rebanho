@@ -137,4 +137,16 @@
     <string name="main_creating">Création…</string>
     <string name="main_create_failed">Création impossible : %1$s</string>
     <string name="main_created_no_terminal">Créé. Il apparaît dans la liste dans un instant.</string>
+    <string name="main_found_on_network">Sur ce réseau</string>
+    <string name="main_searching_network">Recherche d\'ordinateurs avec la session à distance sur ce réseau…</string>
+    <string name="main_password_label">Mot de passe du Mac (la première fois seulement)</string>
+    <string name="main_password_help">Utilisé une fois pour ajouter la clé de ce téléphone au Mac, puis oublié. Une fois la clé en place, laissez vide.</string>
+    <string name="main_by_hand">Ou ajoutez la clé à la main</string>
+    <string name="main_hide_by_hand">Masquer</string>
+    <string name="main_by_hand_body">Exécutez ceci dans le Terminal du Mac :</string>
+    <string name="main_copy_command">Copier la commande</string>
+    <string name="main_authorizing">Ajout de la clé de ce téléphone…</string>
+    <string name="main_password_refused">Le Mac a refusé cet utilisateur et ce mot de passe. Vérifiez-les ou ajoutez la clé à la main.</string>
+    <string name="main_authorize_failed">Impossible d\'ajouter la clé : %1$s</string>
+    <string name="main_step_authorize_title">Autorisez ce téléphone</string>
 </resources>

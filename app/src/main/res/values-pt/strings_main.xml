@@ -137,4 +137,16 @@
     <string name="main_creating">Criando…</string>
     <string name="main_create_failed">Não deu para criar: %1$s</string>
     <string name="main_created_no_terminal">Criado. Aparece na lista em instantes.</string>
+    <string name="main_found_on_network">Nesta rede</string>
+    <string name="main_searching_network">Procurando computadores com Login Remoto nesta rede…</string>
+    <string name="main_password_label">Senha do Mac (só na primeira vez)</string>
+    <string name="main_password_help">Usada uma vez para pôr a chave deste celular no Mac, e depois esquecida. Com a chave lá, deixe em branco.</string>
+    <string name="main_by_hand">Ou adicione a chave à mão</string>
+    <string name="main_hide_by_hand">Esconder</string>
+    <string name="main_by_hand_body">Rode isto no Terminal do Mac:</string>
+    <string name="main_copy_command">Copiar comando</string>
+    <string name="main_authorizing">Adicionando a chave deste celular…</string>
+    <string name="main_password_refused">O Mac não aceitou esse usuário e senha. Confira, ou adicione a chave à mão.</string>
+    <string name="main_authorize_failed">Não deu para adicionar a chave: %1$s</string>
+    <string name="main_step_authorize_title">Autorize este celular</string>
 </resources>

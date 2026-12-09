@@ -137,4 +137,16 @@
     <string name="main_creating">Creando…</string>
     <string name="main_create_failed">No se pudo crear: %1$s</string>
     <string name="main_created_no_terminal">Creado. Aparece en la lista en un momento.</string>
+    <string name="main_found_on_network">En esta red</string>
+    <string name="main_searching_network">Buscando ordenadores con Sesión remota en esta red…</string>
+    <string name="main_password_label">Contraseña del Mac (solo la primera vez)</string>
+    <string name="main_password_help">Se usa una vez para poner la clave de este móvil en el Mac y luego se olvida. Con la clave ya puesta, déjala vacía.</string>
+    <string name="main_by_hand">O añade la clave a mano</string>
+    <string name="main_hide_by_hand">Ocultar</string>
+    <string name="main_by_hand_body">Ejecuta esto en el Terminal del Mac:</string>
+    <string name="main_copy_command">Copiar comando</string>
+    <string name="main_authorizing">Añadiendo la clave de este móvil…</string>
+    <string name="main_password_refused">El Mac no aceptó ese usuario y contraseña. Revísalos o añade la clave a mano.</string>
+    <string name="main_authorize_failed">No se pudo añadir la clave: %1$s</string>
+    <string name="main_step_authorize_title">Autoriza este móvil</string>
 </resources>

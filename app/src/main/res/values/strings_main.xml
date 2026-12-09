@@ -133,4 +133,16 @@
     <string name="main_creating">Creating…</string>
     <string name="main_create_failed">Couldn\'t create it: %1$s</string>
     <string name="main_created_no_terminal">Created. It shows up in the list in a moment.</string>
+    <string name="main_found_on_network">On this network</string>
+    <string name="main_searching_network">Looking for computers with Remote Login on this network…</string>
+    <string name="main_password_label">Mac password (first time only)</string>
+    <string name="main_password_help">Used once to add this phone\'s key to the Mac, then forgotten. Once the key is there, leave it empty.</string>
+    <string name="main_by_hand">Or add the key by hand</string>
+    <string name="main_hide_by_hand">Hide</string>
+    <string name="main_by_hand_body">Run this in the Terminal on the Mac:</string>
+    <string name="main_copy_command">Copy command</string>
+    <string name="main_authorizing">Adding this phone\'s key…</string>
+    <string name="main_password_refused">The Mac didn\'t accept that user and password. Check them, or add the key by hand.</string>
+    <string name="main_authorize_failed">Couldn\'t add the key: %1$s</string>
+    <string name="main_step_authorize_title">Authorize this phone</string>
 </resources>

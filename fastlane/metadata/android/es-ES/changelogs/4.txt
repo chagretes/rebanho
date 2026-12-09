@@ -1,0 +1,3 @@
+• Configuración inicial más fácil: escribe la contraseña del ordenador una vez y la app instala su propia clave (la contraseña nunca se guarda).
+• Encuentra ordenadores con Sesión remota en la red local.
+• "Añadir la clave a mano" ahora copia el comando completo para ejecutarlo en el Terminal.

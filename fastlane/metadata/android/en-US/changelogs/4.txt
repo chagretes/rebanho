@@ -1,0 +1,3 @@
+• Easier first setup: type the computer's password once and the app installs its own key (the password is never stored).
+• Finds computers with Remote Login on the local network.
+• "Add the key by hand" now copies the whole command to run in the Terminal.

@@ -174,14 +174,33 @@ class HerdrRepository(private val settings: Settings, private val scope: Corouti
     private val _activeServer = MutableStateFlow(settings.host.id)
     val activeServer: StateFlow<String> = _activeServer.asStateFlow()
 
-    /** Saves a server (new or edited) and connects to it. */
-    fun updateHost(config: HostConfig) {
+    /** Saves a server (new or edited) and connects to it. [trusted]: a host key the person just confirmed. */
+    fun updateHost(config: HostConfig, trusted: HostKeySeen? = null) {
         val old = settings.servers.firstOrNull { it.id == config.id }
         val sameServer = old != null && old.host == config.host && old.port == config.port
         val switching = config.id != settings.host.id
-        settings.host = if (sameServer) config.copy(pinnedHostKey = old!!.pinnedHostKey, pinnedFingerprint = old.pinnedFingerprint)
-        else config.copy(pinnedHostKey = null, pinnedFingerprint = null)
+        settings.host = when {
+            trusted != null -> config.copy(pinnedHostKey = trusted.base64, pinnedFingerprint = trusted.fingerprint)
+            sameServer -> config.copy(pinnedHostKey = old!!.pinnedHostKey, pinnedFingerprint = old.pinnedFingerprint)
+            else -> config.copy(pinnedHostKey = null, pinnedFingerprint = null)
+        }
         reconnect(switching)
+    }
+
+    /**
+     * Logs in once with the account's password and adds this device's key to its
+     * authorized_keys. Throws [UnknownHostKeyException] first time round so the person can check
+     * the fingerprint; returns the host key it saw, to pin.
+     */
+    suspend fun authorizeWithPassword(config: HostConfig, password: String): HostKeySeen = withContext(Dispatchers.IO) {
+        val link = SshLink(config.target(), settings.identity, config.pinnedHostKey, password)
+        try {
+            link.connect()
+            link.authorizeKey(settings.identity.authorizedKeysLine)
+            link.hostKey ?: throw java.io.IOException("no host key")
+        } finally {
+            link.close()
+        }
     }
 
     /** Connects to another saved server; what was on screen goes away with the old one. */

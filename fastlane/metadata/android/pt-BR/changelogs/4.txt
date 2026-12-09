@@ -1,0 +1,3 @@
+• Primeira configuração mais fácil: digite a senha do Mac uma vez e o app instala a própria chave (a senha nunca é guardada).
+• Encontra computadores com Login Remoto na rede local.
+• "Adicionar a chave à mão" agora copia o comando inteiro para rodar no Terminal.

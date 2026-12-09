@@ -60,6 +60,14 @@ import app.rebanho.R
 import app.rebanho.RebanhoApp
 import app.rebanho.data.HostConfig
 import app.rebanho.data.newServerId
+import app.rebanho.data.SshDiscovery
+import app.rebanho.data.describeSshMessage
+import app.rebanho.ssh.HostKeySeen
+import app.rebanho.ssh.UnknownHostKeyException
+import app.rebanho.ssh.HostKeyMismatchException
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.rememberCoroutineScope
+import kotlinx.coroutines.launch
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.foundation.border
 import androidx.compose.foundation.horizontalScroll
@@ -83,9 +91,24 @@ fun SetupScreen(onBack: (() -> Unit)?, startNew: Boolean = false) {
     var command by remember(editing) { mutableStateOf(current.command) }
     var advanced by remember(editing) { mutableStateOf(current.command != SshTarget.DEFAULT_COMMAND) }
     var removing by remember { mutableStateOf<HostConfig?>(null) }
+    var password by remember(editing) { mutableStateOf("") }
+    var byHand by remember { mutableStateOf(false) }
+    var authorizing by remember { mutableStateOf(false) }
+    var authError by remember(editing) { mutableStateOf<String?>(null) }
+    // A host key confirmed in this screen, for the address it belongs to: a retry after a wrong password doesn't ask again.
+    var trustedNow by remember(editing) { mutableStateOf<Pair<String, HostKeySeen>?>(null) }
+    var askTrust by remember { mutableStateOf<Pair<HostConfig, HostKeySeen>?>(null) }
+    val scope = rememberCoroutineScope()
+    // Computers on this network that take SSH logins, while this screen is open.
+    val discovery = remember { SshDiscovery(context.applicationContext) }
+    val found by discovery.found.collectAsState()
+    DisposableEffect(Unit) { discovery.start(); onDispose { discovery.stop() } }
     var keepConnected by remember { mutableStateOf(app.settings.keepConnected) }
     val link by app.repo.link.collectAsState()
     val pubKey = remember { app.settings.identity.authorizedKeysLine }
+    val keyCommand = remember(pubKey) {
+        "mkdir -p ~/.ssh && echo '$pubKey' >> ~/.ssh/authorized_keys && chmod 600 ~/.ssh/authorized_keys"
+    }
 
     Column(
         Modifier
@@ -133,31 +156,27 @@ fun SetupScreen(onBack: (() -> Unit)?, startNew: Boolean = false) {
                 Text(stringResource(R.string.main_step1_body), color = Palette.muted)
             }
 
-            Step("2", stringResource(R.string.main_step2_title)) {
-                Text(stringResource(R.string.main_step2_body), color = Palette.muted)
-                SelectionContainer {
-                    Text(
-                        pubKey,
-                        fontFamily = Mono,
-                        fontSize = 12.sp,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clip(rounded(8))
-                            .background(Palette.surface2)
-                            .padding(10.dp),
-                    )
-                }
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedButton(onClick = { copy(context, "chave", pubKey) }) {
-                        Icon(Icons.Default.ContentCopy, null); Spacer(Modifier.padding(4.dp)); Text(stringResource(R.string.main_copy))
+            Step("2", stringResource(R.string.main_step3_title)) {
+                // Macs with Remote Login on announce themselves on the network: one tap fills the address.
+                Text(
+                    stringResource(if (found.isEmpty()) R.string.main_searching_network else R.string.main_found_on_network),
+                    color = Palette.muted, fontSize = 13.sp,
+                )
+                if (found.isNotEmpty()) Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    found.forEach { c ->
+                        val on = host == c.host && port == c.port.toString()
+                        Text(
+                            c.name, color = if (on) Palette.accent else Palette.text, fontSize = 14.sp, maxLines = 1,
+                            modifier = Modifier.clip(rounded(10))
+                                .background(if (on) Palette.accent.copy(alpha = 0.2f) else Palette.surface2)
+                                .clickable {
+                                    host = c.host; port = c.port.toString()
+                                    if (name.isBlank()) name = c.name
+                                }
+                                .padding(horizontal = 12.dp, vertical = 8.dp),
+                        )
                     }
-                    OutlinedButton(onClick = { share(context, "echo '$pubKey' >> ~/.ssh/authorized_keys") }) {
-                        Icon(Icons.Default.Share, null); Spacer(Modifier.padding(4.dp)); Text(stringResource(R.string.main_send_command))
-                    }
                 }
-            }
-
-            Step("3", stringResource(R.string.main_step3_title)) {
                 OutlinedTextField(
                     name, { name = it },
                     label = { Text(stringResource(R.string.main_server_name_label)) },
@@ -199,6 +218,42 @@ fun SetupScreen(onBack: (() -> Unit)?, startNew: Boolean = false) {
                 }
             }
 
+            Step("3", stringResource(R.string.main_step_authorize_title)) {
+                OutlinedTextField(
+                    password, { password = it },
+                    label = { Text(stringResource(R.string.main_password_label)) },
+                    singleLine = true,
+                    visualTransformation = androidx.compose.ui.text.input.PasswordVisualTransformation(),
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                Text(stringResource(R.string.main_password_help), color = Palette.muted, fontSize = 13.sp)
+                TextButton(onClick = { byHand = !byHand }) { Text(stringResource(if (byHand) R.string.main_hide_by_hand else R.string.main_by_hand)) }
+                if (byHand) {
+                    Text(stringResource(R.string.main_by_hand_body), color = Palette.muted)
+                    SelectionContainer {
+                        Text(
+                            keyCommand,
+                            fontFamily = Mono,
+                            fontSize = 12.sp,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(rounded(8))
+                                .background(Palette.surface2)
+                                .padding(10.dp),
+                        )
+                    }
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        OutlinedButton(onClick = { copy(context, "rebanho", keyCommand) }) {
+                            Icon(Icons.Default.ContentCopy, null); Spacer(Modifier.padding(4.dp)); Text(stringResource(R.string.main_copy_command))
+                        }
+                        OutlinedButton(onClick = { share(context, keyCommand) }) {
+                            Icon(Icons.Default.Share, null); Spacer(Modifier.padding(4.dp)); Text(stringResource(R.string.main_send_command))
+                        }
+                    }
+                }
+            }
+
             Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
                 Column(Modifier.weight(1f)) {
                     Text(stringResource(R.string.main_keep_connected_title))
@@ -213,15 +268,56 @@ fun SetupScreen(onBack: (() -> Unit)?, startNew: Boolean = false) {
                 Text(stringResource(R.string.main_trusted_key, it), color = Palette.muted, fontSize = 12.sp, fontFamily = Mono)
             }
 
+            fun edited() = current.copy(name = name.trim(), host = host, port = port.toIntOrNull() ?: 22, user = user, command = command.ifBlank { SshTarget.DEFAULT_COMMAND })
+            // With a password: log in with it once, add the key, then connect with the key.
+            fun authorize(config: HostConfig, trusted: HostKeySeen?) {
+                authorizing = true; authError = null
+                scope.launch {
+                    try {
+                        val where = "${config.host}:${config.port}"
+                        if (trusted != null) trustedNow = where to trusted
+                        val pin = trusted ?: trustedNow?.takeIf { it.first == where }?.second
+                            ?: current.pinnedHostKey?.takeIf { current.host == config.host && current.port == config.port }
+                                ?.let { HostKeySeen("", current.pinnedFingerprint ?: "", it) }
+                        val seen = app.repo.authorizeWithPassword(config.copy(pinnedHostKey = pin?.base64), password)
+                        password = ""
+                        app.repo.updateHost(config, trusted = seen)
+                    } catch (e: UnknownHostKeyException) {
+                        askTrust = config to e.seen
+                    } catch (e: HostKeyMismatchException) {
+                        authError = context.getString(R.string.main_link_key_changed)
+                    } catch (e: Exception) {
+                        val msg = (e.cause?.message ?: e.message ?: e.javaClass.simpleName)
+                        authError = if (msg.contains("Auth fail", true) || msg.contains("Auth cancel", true)) context.getString(R.string.main_password_refused)
+                        else context.getString(R.string.main_authorize_failed, describeSshMessage(msg))
+                    } finally {
+                        authorizing = false
+                    }
+                }
+            }
+
             Button(
-                enabled = host.isNotBlank() && user.isNotBlank(),
-                onClick = {
-                    app.repo.updateHost(
-                        current.copy(name = name.trim(), host = host, port = port.toIntOrNull() ?: 22, user = user, command = command.ifBlank { SshTarget.DEFAULT_COMMAND })
-                    )
-                },
+                enabled = host.isNotBlank() && user.isNotBlank() && !authorizing,
+                onClick = { if (password.isNotEmpty()) authorize(edited(), null) else app.repo.updateHost(edited()) },
                 modifier = Modifier.fillMaxWidth().height(52.dp),
             ) { Text(stringResource(R.string.main_connect), fontSize = 16.sp) }
+            if (authorizing) Text(stringResource(R.string.main_authorizing), color = Palette.muted, fontSize = 13.sp)
+            authError?.let { Text(it, color = Palette.error, fontSize = 13.sp) }
+
+            askTrust?.let { (config, seen) ->
+                AlertDialog(
+                    onDismissRequest = { askTrust = null },
+                    title = { Text(stringResource(R.string.main_trust_title)) },
+                    text = {
+                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Text(stringResource(R.string.main_trust_body))
+                            Text("${seen.type}\n${seen.fingerprint}", fontFamily = Mono, fontSize = 13.sp)
+                        }
+                    },
+                    confirmButton = { Button(onClick = { askTrust = null; authorize(config, seen) }) { Text(stringResource(R.string.main_trust)) } },
+                    dismissButton = { TextButton(onClick = { askTrust = null }) { Text(stringResource(R.string.main_cancel)) } },
+                )
+            }
 
             if (servers.any { it.id == editing }) {
                 TextButton(onClick = { removing = current }) { Text(stringResource(R.string.main_remove_server), color = Palette.error) }

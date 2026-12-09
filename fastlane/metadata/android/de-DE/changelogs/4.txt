@@ -1,0 +1,3 @@
+• Einfachere Ersteinrichtung: Passwort des Computers einmal eingeben, und die App trägt ihren eigenen Schlüssel ein (das Passwort wird nie gespeichert).
+• Findet Computer mit entfernter Anmeldung im lokalen Netzwerk.
+• „Schlüssel von Hand eintragen" kopiert jetzt den ganzen Befehl für das Terminal.

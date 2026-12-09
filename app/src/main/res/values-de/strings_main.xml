@@ -133,4 +133,16 @@
     <string name="main_creating">Wird erstellt…</string>
     <string name="main_create_failed">Konnte nicht erstellt werden: %1$s</string>
     <string name="main_created_no_terminal">Erstellt. Es erscheint gleich in der Liste.</string>
+    <string name="main_found_on_network">In diesem Netzwerk</string>
+    <string name="main_searching_network">Suche nach Computern mit entfernter Anmeldung in diesem Netzwerk…</string>
+    <string name="main_password_label">Mac-Passwort (nur beim ersten Mal)</string>
+    <string name="main_password_help">Wird einmal genutzt, um den Schlüssel dieses Handys auf dem Mac einzutragen, und dann vergessen. Danach leer lassen.</string>
+    <string name="main_by_hand">Oder den Schlüssel von Hand eintragen</string>
+    <string name="main_hide_by_hand">Ausblenden</string>
+    <string name="main_by_hand_body">Führe das im Terminal des Macs aus:</string>
+    <string name="main_copy_command">Befehl kopieren</string>
+    <string name="main_authorizing">Schlüssel dieses Handys wird eingetragen…</string>
+    <string name="main_password_refused">Der Mac hat Benutzer und Passwort abgelehnt. Prüfe sie oder trage den Schlüssel von Hand ein.</string>
+    <string name="main_authorize_failed">Schlüssel konnte nicht eingetragen werden: %1$s</string>
+    <string name="main_step_authorize_title">Dieses Handy autorisieren</string>
 </resources>

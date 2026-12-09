@@ -74,6 +74,8 @@ class SshLink(
     private val identity: SshIdentity,
     /** Base64 host key accepted before (trust on first use); null to learn it. */
     private val pinnedHostKey: String?,
+    /** The account's password, for the one login that installs the key; never stored. */
+    private val password: String? = null,
 ) {
     private var session: Session? = null
     var hostKey: HostKeySeen? = null
@@ -104,7 +106,16 @@ class SshLink(
         }
         val s = jsch.getSession(target.user, target.host, target.port)
         s.setConfig("StrictHostKeyChecking", "yes")
-        s.setConfig("PreferredAuthentications", "publickey")
+        if (password == null) {
+            s.setConfig("PreferredAuthentications", "publickey")
+        } else {
+            // macOS asks for the password through keyboard-interactive; plain password elsewhere.
+            s.setConfig("PreferredAuthentications", "keyboard-interactive,password")
+            s.setPassword(password)
+            // A wrong password shouldn't use up the Mac's tries (sshd allows 6).
+            s.setConfig("MaxAuthTries", "2")
+            s.userInfo = PasswordAnswers(password)
+        }
         s.setServerAliveInterval(15_000)
         s.setServerAliveCountMax(3)
         try {
@@ -117,6 +128,21 @@ class SshLink(
         }
         hostKey = seen
         session = s
+    }
+
+    /**
+     * Adds [line] to the account's `~/.ssh/authorized_keys` (once; nothing if it's already there),
+     * creating the folder and file with the permissions sshd insists on.
+     */
+    fun authorizeKey(line: String) {
+        val q = quote(line.trim())
+        val f = "\"\$HOME/.ssh/authorized_keys\""
+        val script = "umask 077; mkdir -p \"\$HOME/.ssh\" && touch $f && " +
+            // A last line without a newline would swallow ours.
+            "{ [ ! -s $f ] || [ -z \"\$(tail -c 1 $f)\" ] || echo >> $f; } && " +
+            "{ grep -qxF $q $f || printf '%s\\n' $q >> $f; } && chmod 600 $f"
+        val r = exec("/bin/sh -c " + quote(script), timeoutMs = 20_000)
+        if (r.exit != 0) throw java.io.IOException(r.err.ifBlank { "authorized_keys: exit ${r.exit}" })
     }
 
     /** A new `hc connect` on its own channel. Call [HcConnection.connect] next. */
@@ -238,4 +264,16 @@ class SshLink(
             return if (len in 1..64 && key.size >= 4 + len) String(key, 4, len) else "?"
         }
     }
+}
+
+/** Answers sshd's password and keyboard-interactive prompts with one password. */
+private class PasswordAnswers(private val password: String) : UserInfo, com.jcraft.jsch.UIKeyboardInteractive {
+    override fun getPassphrase(): String? = null
+    override fun getPassword(): String = password
+    override fun promptPassword(message: String?) = true
+    override fun promptPassphrase(message: String?) = false
+    override fun promptYesNo(message: String?) = false
+    override fun showMessage(message: String?) {}
+    override fun promptKeyboardInteractive(destination: String?, name: String?, instruction: String?, prompt: Array<out String>?, echo: BooleanArray?): Array<String> =
+        Array(prompt?.size ?: 0) { password }
 }
