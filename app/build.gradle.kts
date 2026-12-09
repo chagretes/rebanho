@@ -13,18 +13,30 @@ android {
         applicationId = "app.rebanho"
         minSdk = 28 // Galaxy Note 8 tops out at Android 9
         targetSdk = 35
-        versionCode = 2
-        versionName = "0.2.0"
+        versionCode = 3
+        versionName = "0.2.1"
         // Only the languages the app is translated to; drops partial ones from libraries.
         resourceConfigurations += listOf("en", "pt", "es", "fr", "de")
     }
 
+    // The author's release key, from the environment of the machine that publishes GitHub
+    // releases. Without it (F-Droid, anyone building from source) the APK comes out unsigned;
+    // F-Droid checks that its build matches the published one and ships it with this signature.
+    val releaseKeystore = System.getenv("REBANHO_KEYSTORE")
+    signingConfigs {
+        if (releaseKeystore != null) create("release") {
+            storeFile = file(releaseKeystore)
+            storePassword = System.getenv("REBANHO_KEYSTORE_PASSWORD")
+            keyAlias = System.getenv("REBANHO_KEY_ALIAS") ?: "rebanho"
+            keyPassword = System.getenv("REBANHO_KEY_PASSWORD") ?: System.getenv("REBANHO_KEYSTORE_PASSWORD")
+        }
+    }
     buildTypes {
         release {
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
-            // Unsigned: F-Droid builds from source and signs with its own key.
+            if (releaseKeystore != null) signingConfig = signingConfigs.getByName("release")
             vcsInfo.include = false
         }
     }
@@ -63,4 +75,10 @@ dependencies {
     implementation("androidx.core:core-ktx:1.15.0")
     implementation("androidx.exifinterface:exifinterface:1.3.7")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.9.0")
+}
+
+// Baseline profiles come out different on every build, which breaks reproducible builds
+// (F-Droid compares its build with the published APK byte for byte). Leave them out.
+tasks.whenTaskAdded {
+    if (name.contains("ArtProfile")) enabled = false
 }

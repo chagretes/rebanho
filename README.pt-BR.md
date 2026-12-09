@@ -43,6 +43,13 @@ terminais rodam num emulador nativo, com atalhos para o que mais se usa com agen
 
 ## Primeiro uso
 
+Baixe o APK em [Releases](https://github.com/chagretes/rebanho/releases). O SHA-256 do
+certificado que o assina é:
+
+```
+30:D9:83:15:60:5F:30:79:F3:93:F7:C4:74:57:53:ED:32:E4:96:7F:89:5E:4A:AD:37:9A:4F:AB:38:41:89:CB
+```
+
 1. No Mac: instale o [herdr](https://github.com/herdrdev/herdr) (o comando `hc` precisa
    existir) e ligue o **Login Remoto** em Ajustes do Sistema › Geral › Compartilhamento.
 2. No app: informe o host (IP, `nome.local` ou endereço do Tailscale), a porta e o usuário.
@@ -94,8 +101,8 @@ Requisitos: JDK 17 e o Android SDK (`local.properties` com `sdk.dir`, ou `ANDROI
 ./gradlew :protocol:test              # inclui integração com o hc deste computador
 ```
 
-Android 9 (API 28) ou mais novo. O build de release sai sem assinatura: o F-Droid compila do
-código e assina com a chave dele.
+Android 9 (API 28) ou mais novo. O build de release sai sem assinatura e é reproduzível: tem os
+mesmos bytes do APK publicado, tirando a assinatura.
 
 ## Estrutura
 

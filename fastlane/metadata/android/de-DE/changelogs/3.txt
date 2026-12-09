@@ -1,0 +1,1 @@
+Signierte APKs in den GitHub-Releases, mit reproduzierbaren Builds.

@@ -43,6 +43,13 @@ terminals run in a native emulator, with shortcuts for what you use most with ag
 
 ## Getting started
 
+Download the APK from [Releases](https://github.com/chagretes/rebanho/releases). Its signing
+certificate's SHA-256 is:
+
+```
+30:D9:83:15:60:5F:30:79:F3:93:F7:C4:74:57:53:ED:32:E4:96:7F:89:5E:4A:AD:37:9A:4F:AB:38:41:89:CB
+```
+
 1. On your computer: install [herdr](https://github.com/herdrdev/herdr) (the `hc` command must
    exist) and enable SSH (on macOS: **Remote Login** in System Settings › General › Sharing).
 2. In the app: enter the host (IP, `name.local` or a Tailscale address), port and user.
@@ -86,7 +93,7 @@ Requirements: JDK 17 and the Android SDK (`local.properties` with `sdk.dir`, or 
 
 ```sh
 ./gradlew :app:assembleDebug          # app/build/outputs/apk/debug/app-debug.apk
-./gradlew :app:assembleRelease        # unsigned; F-Droid builds from source and signs it
+./gradlew :app:assembleRelease        # unsigned, and reproducible: the same bytes as the release APK minus its signature
 ./gradlew :protocol:test -PnoHc       # tests that don't need a local herdr
 ./gradlew :protocol:test              # includes integration with this computer's hc
 ```
