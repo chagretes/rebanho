@@ -1,0 +1,511 @@
+package app.rebanho.ui
+
+import android.graphics.Typeface
+import android.net.Uri
+import android.view.inputmethod.InputMethodManager
+import android.widget.Toast
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.ContentPaste
+import androidx.compose.material.icons.filled.Fullscreen
+import androidx.compose.material.icons.filled.FullscreenExit
+import androidx.compose.material.icons.filled.Image
+import androidx.compose.material.icons.filled.Keyboard
+import androidx.compose.material.icons.filled.PhotoCamera
+import androidx.compose.material.icons.filled.PhotoLibrary
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.viewinterop.AndroidView
+import app.rebanho.RebanhoApp
+import app.rebanho.data.Connection
+import app.rebanho.protocol.Terminal
+import app.rebanho.term.GamepadMap
+import app.rebanho.term.ImageSender
+import app.rebanho.term.KeySink
+import app.rebanho.term.PadAction
+import app.rebanho.term.Profile
+import app.rebanho.term.RemoteTerminal
+import app.rebanho.term.SmartKey
+import app.rebanho.term.SmartKeys
+import com.termux.terminal.KeyHandler
+import com.termux.view.TerminalView
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+
+/** Lets the activity (gamepad, share intents) reach the terminal on screen. */
+class TerminalHandle {
+    var sink: KeySink? = null
+    var view: TerminalView? = null
+    var remote: RemoteTerminal? = null
+    var connection: Connection? = null
+    var bottom: () -> Unit = {}
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+fun TerminalPane(
+    terminal: Terminal,
+    connection: Connection?,
+    compact: Boolean,
+    immersive: Boolean,
+    handle: TerminalHandle,
+    paletteOpen: Boolean,
+    onPaletteClose: () -> Unit,
+    onBack: (() -> Unit)?,
+    onToggleImmersive: () -> Unit,
+    onPickImage: () -> Unit,
+    onTakePhoto: () -> Unit,
+    pendingImage: Uri?,
+    onImageHandled: () -> Unit,
+) {
+    val app = RebanhoApp.instance
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var fontSize by remember { mutableIntStateOf(app.settings.fontSize) }
+    var modsVersion by remember { mutableIntStateOf(0) }
+    val modifiers = remember { Modifiers().apply { onChange = { modsVersion++ } } }
+    var sending by remember { mutableStateOf(false) }
+    var imageMenu by remember { mutableStateOf(false) }
+    val focus = remember { FocusRequester() }
+
+    val client = remember {
+        TermClient(context, modifiers, onFontSize = { fontSize = it; app.settings.fontSize = it }, fontSize = { fontSize })
+    }
+
+    // A new emulator per (terminal, connection): the core's first paint redraws the screen.
+    val remote = remember(terminal.address, connection?.generation) {
+        connection?.let { RemoteTerminal(terminal.address, it, client, app.scope) }
+    }
+    DisposableEffect(remote) {
+        handle.remote = remote
+        handle.connection = connection
+        onDispose { remote?.close() }
+    }
+    val state = remote?.state?.collectAsState()
+
+    val sink = remember(remote) {
+        object : KeySink {
+            override fun key(keyCode: Int, mods: Int) {
+                val v = client.view ?: return
+                if (v.mEmulator == null) return
+                var m = mods
+                if (modifiers.readCtrl()) m = m or KeyHandler.KEYMOD_CTRL
+                if (modifiers.readAlt()) m = m or KeyHandler.KEYMOD_ALT
+                v.handleKeyCode(keyCode, m)
+            }
+            override fun ctrl(c: Char) {
+                val v = client.view ?: return
+                if (v.mEmulator == null) return
+                v.inputCodePoint(c.code, true, modifiers.readAlt())
+            }
+            override fun text(s: String) {
+                val v = client.view ?: return
+                if (v.mEmulator == null) return
+                val ctrl = modifiers.readCtrl()
+                val alt = modifiers.readAlt()
+                s.codePoints().forEach { cp -> v.inputCodePoint(cp, ctrl, alt) }
+            }
+            override fun scroll(rows: Int) { client.view?.scrollRows(rows) }
+        }
+    }
+    LaunchedEffect(sink) {
+        handle.sink = sink
+        handle.bottom = { client.view?.scrollToBottom() }
+    }
+
+    fun sendImage(uri: Uri) {
+        val conn = connection ?: return
+        sending = true
+        scope.launch {
+            try {
+                val path = withContext(Dispatchers.IO) {
+                    val prepared = ImageSender.prepare(context.contentResolver, uri)
+                    ImageSender.send(conn.api, terminal.address, prepared)
+                }
+                remote?.paste("$path ")
+                Toast.makeText(context, "Imagem enviada", Toast.LENGTH_SHORT).show()
+            } catch (e: Exception) {
+                Toast.makeText(context, "Não deu para enviar: ${e.message}", Toast.LENGTH_LONG).show()
+            } finally {
+                sending = false
+            }
+        }
+    }
+    LaunchedEffect(pendingImage, remote, state?.value) {
+        val uri = pendingImage ?: return@LaunchedEffect
+        if (state?.value == RemoteTerminal.State.Live) {
+            sendImage(uri)
+            onImageHandled()
+        }
+    }
+
+    val profile = Profile.of(terminal)
+    val uses = remember(terminal.address, profile) { app.settings.keyUses(profile.id) }
+    val contextKeys = SmartKeys.contextKeys(terminal, uses)
+    val press: (SmartKey) -> Unit = { key ->
+        key.press(sink)
+        app.settings.countKeyUse(profile.id, key.id)
+    }
+
+    Column(Modifier.fillMaxSize().background(Palette.bg)) {
+        if (!immersive || compact.not()) {
+            TopBar(
+                terminal, profile, compact, immersive, sending, onBack, onToggleImmersive,
+                onImage = { imageMenu = true },
+                onKeyboard = {
+                    val v = client.view ?: return@TopBar
+                    v.requestFocus()
+                    context.getSystemService(InputMethodManager::class.java).toggleSoftInput(InputMethodManager.SHOW_IMPLICIT, 0)
+                },
+            ) {
+                DropdownMenu(imageMenu, { imageMenu = false }) {
+                    DropdownMenuItem(text = { Text("Galeria") }, leadingIcon = { Icon(Icons.Default.PhotoLibrary, null) }, onClick = { imageMenu = false; onPickImage() })
+                    DropdownMenuItem(text = { Text("Câmera") }, leadingIcon = { Icon(Icons.Default.PhotoCamera, null) }, onClick = { imageMenu = false; onTakePhoto() })
+                    DropdownMenuItem(text = { Text("Colar imagem copiada") }, leadingIcon = { Icon(Icons.Default.ContentPaste, null) }, onClick = {
+                        imageMenu = false
+                        val clip = context.getSystemService(android.content.ClipboardManager::class.java).primaryClip
+                        val uri = clip?.takeIf { it.itemCount > 0 }?.getItemAt(0)?.uri
+                        if (uri != null) sendImage(uri) else Toast.makeText(context, "Não há imagem copiada", Toast.LENGTH_SHORT).show()
+                    })
+                }
+            }
+        }
+
+        Box(Modifier.weight(1f).fillMaxWidth()) {
+            AndroidView(
+                factory = { ctx ->
+                    TerminalView(ctx, null).apply {
+                        setTerminalViewClient(client)
+                        setTextSize(fontSize)
+                        setTypeface(Typeface.MONOSPACE)
+                        isFocusable = true
+                        isFocusableInTouchMode = true
+                        keepScreenOn = true
+                        setBackgroundColor(android.graphics.Color.parseColor("#0E1116"))
+                        client.view = this
+                        handle.view = this
+                    }
+                },
+                update = { v ->
+                    if (remote != null && v.currentSession !== remote.session) {
+                        v.attachSession(remote.session)
+                        v.requestFocus()
+                    }
+                    v.setTextSize(fontSize)
+                },
+                modifier = Modifier.fillMaxSize().padding(horizontal = 4.dp).focusRequester(focus),
+            )
+            // Compose keeps focus in its own tree unless asked: hand it to the terminal view.
+            LaunchedEffect(remote) {
+                runCatching { focus.requestFocus() }
+                client.view?.requestFocus()
+            }
+            when (val s = state?.value) {
+                null -> Overlay("Sem conexão com o Mac…", progress = true)
+                RemoteTerminal.State.Waiting, RemoteTerminal.State.Attaching -> Overlay("Abrindo terminal…", progress = true)
+                is RemoteTerminal.State.Ended -> if (!s.lineDropped) EndedBanner(s.message)
+                else -> {}
+            }
+            if (paletteOpen) ShortcutPalette(contextKeys + SmartKeys.base, onPress = { press(it) }, onClose = onPaletteClose)
+        }
+
+        KeyBar(
+            compact = compact,
+            base = SmartKeys.base,
+            context = contextKeys,
+            modifiers = modifiers,
+            modsVersion = modsVersion,
+            onPress = press,
+        )
+    }
+}
+
+@Composable
+private fun TopBar(
+    t: Terminal,
+    profile: Profile,
+    compact: Boolean,
+    immersive: Boolean,
+    sending: Boolean,
+    onBack: (() -> Unit)?,
+    onToggleImmersive: () -> Unit,
+    onImage: () -> Unit,
+    onKeyboard: () -> Unit,
+    menus: @Composable () -> Unit,
+) {
+    Row(
+        Modifier.fillMaxWidth().height(if (compact) 40.dp else 52.dp).background(Palette.surface).padding(horizontal = 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        if (onBack != null) IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "painel") }
+        else Spacer(Modifier.width(8.dp))
+        StatusDot(t.statusWord)
+        Spacer(Modifier.width(8.dp))
+        Column(Modifier.weight(1f)) {
+            Text(t.displayName, maxLines = 1, overflow = TextOverflow.Ellipsis, fontWeight = FontWeight.Medium, fontSize = if (compact) 14.sp else 15.sp)
+            if (!compact) {
+                Text(
+                    "${profile.title} · ${statusLabel(t)} · ${(t.foreground?.cwd ?: t.cwd).replace(Regex("^/Users/[^/]+"), "~")}",
+                    color = Palette.muted, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                )
+            }
+        }
+        Box {
+            if (sending) CircularProgressIndicator(Modifier.padding(12.dp).width(20.dp).height(20.dp), strokeWidth = 2.dp)
+            else IconButton(onClick = onImage) { Icon(Icons.Default.Image, "enviar imagem") }
+            menus()
+        }
+        IconButton(onClick = onKeyboard) { Icon(Icons.Default.Keyboard, "teclado") }
+        IconButton(onClick = onToggleImmersive) {
+            Icon(if (immersive) Icons.Default.FullscreenExit else Icons.Default.Fullscreen, "tela cheia")
+        }
+    }
+}
+
+@Composable
+private fun Overlay(text: String, progress: Boolean) {
+    Box(Modifier.fillMaxSize().background(Palette.bg.copy(alpha = 0.6f)), contentAlignment = Alignment.Center) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            if (progress) CircularProgressIndicator(Modifier.width(18.dp).height(18.dp), strokeWidth = 2.dp)
+            Spacer(Modifier.width(10.dp))
+            Text(text, color = Palette.muted)
+        }
+    }
+}
+
+@Composable
+private fun EndedBanner(text: String) {
+    Box(Modifier.fillMaxSize().padding(12.dp), contentAlignment = Alignment.BottomCenter) {
+        Text(
+            text, color = Palette.text,
+            modifier = Modifier.clip(RoundedCornerShape(8.dp)).background(Palette.surface3).padding(horizontal = 14.dp, vertical = 8.dp),
+        )
+    }
+}
+
+/**
+ * Two rows on a tall screen (Note 8 portrait): the fixed keys a phone keyboard lacks, then the
+ * context keys for the program in front. One scrolling row when height is scarce (landscape).
+ */
+@Composable
+private fun KeyBar(
+    compact: Boolean,
+    base: List<SmartKey>,
+    context: List<SmartKey>,
+    modifiers: Modifiers,
+    modsVersion: Int,
+    onPress: (SmartKey) -> Unit,
+) {
+    @Suppress("UNUSED_EXPRESSION") modsVersion // recompose on modifier change
+    val keyHeight = if (compact) 38.dp else 44.dp
+    Column(Modifier.fillMaxWidth().background(Palette.surface).padding(vertical = 3.dp)) {
+        if (!compact) {
+            Row(Modifier.fillMaxWidth().padding(horizontal = 3.dp), horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+                ModKey("Ctrl", modifiers.ctrl, keyHeight, Modifier.weight(1f)) { modifiers.tapCtrl() }
+                ModKey("Alt", modifiers.alt, keyHeight, Modifier.weight(1f)) { modifiers.tapAlt() }
+                base.forEach { k -> Key(k, keyHeight, Modifier.weight(1f), onPress) }
+            }
+            Spacer(Modifier.height(3.dp))
+            Row(
+                Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 3.dp),
+                horizontalArrangement = Arrangement.spacedBy(3.dp),
+            ) {
+                context.forEach { k -> Key(k, keyHeight, Modifier.widthIn(min = 52.dp), onPress) }
+            }
+        } else {
+            Row(
+                Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 3.dp),
+                horizontalArrangement = Arrangement.spacedBy(3.dp),
+            ) {
+                ModKey("Ctrl", modifiers.ctrl, keyHeight, Modifier.widthIn(min = 52.dp)) { modifiers.tapCtrl() }
+                ModKey("Alt", modifiers.alt, keyHeight, Modifier.widthIn(min = 48.dp)) { modifiers.tapAlt() }
+                base.forEach { k -> Key(k, keyHeight, Modifier.widthIn(min = 48.dp), onPress) }
+                Box(Modifier.width(1.dp).height(keyHeight).background(Palette.line))
+                context.forEach { k -> Key(k, keyHeight, Modifier.widthIn(min = 52.dp), onPress) }
+            }
+        }
+    }
+}
+
+@Composable
+private fun Key(k: SmartKey, height: androidx.compose.ui.unit.Dp, modifier: Modifier, onPress: (SmartKey) -> Unit) {
+    var pressed by remember { mutableStateOf(false) }
+    val scope = rememberCoroutineScope()
+    val bg = when {
+        pressed -> Palette.surface3
+        k.emphasis -> Palette.blocked.copy(alpha = 0.22f)
+        else -> Palette.surface2
+    }
+    Box(
+        modifier
+            .height(height)
+            .clip(RoundedCornerShape(7.dp))
+            .background(bg)
+            .pointerInput(k.id) {
+                detectTapGestures(onPress = {
+                    pressed = true
+                    onPress(k)
+                    val repeater = if (k.repeatable) scope.launch {
+                        delay(380)
+                        while (true) { onPress(k); delay(55) }
+                    } else null
+                    tryAwaitRelease()
+                    repeater?.cancel()
+                    pressed = false
+                })
+            }
+            .padding(horizontal = 4.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(k.label, fontFamily = Mono, fontSize = 14.sp, color = if (k.emphasis) Palette.blocked else Palette.text, maxLines = 1, softWrap = false)
+    }
+}
+
+@Composable
+private fun ModKey(label: String, mode: Modifiers.Mode, height: androidx.compose.ui.unit.Dp, modifier: Modifier, onTap: () -> Unit) {
+    val (bg, fg) = when (mode) {
+        Modifiers.Mode.OFF -> Palette.surface2 to Palette.text
+        Modifiers.Mode.ONCE -> Palette.accent.copy(alpha = 0.35f) to Palette.text
+        Modifiers.Mode.LOCKED -> Palette.accent to Palette.bg
+    }
+    Box(
+        modifier.height(height).clip(RoundedCornerShape(7.dp)).background(bg)
+            .pointerInput(Unit) { detectTapGestures(onTap = { onTap() }) }
+            .padding(horizontal = 4.dp),
+        contentAlignment = Alignment.Center,
+    ) { Text(label, fontFamily = Mono, fontSize = 14.sp, color = fg, fontWeight = FontWeight.SemiBold, maxLines = 1, softWrap = false) }
+}
+
+/**
+ * Start on the controller: every shortcut in big buttons, walked with the D-pad and pressed with A.
+ * The activity routes pad input here while it is open.
+ */
+object PaletteNav {
+    var cursor by mutableIntStateOf(0)
+    var count = 0
+    var columns = 4
+    var pressCurrent: () -> Unit = {}
+
+    fun move(action: PadAction) {
+        if (count == 0) return
+        cursor = when (action) {
+            PadAction.LEFT -> (cursor - 1).coerceAtLeast(0)
+            PadAction.RIGHT -> (cursor + 1).coerceAtMost(count - 1)
+            PadAction.UP -> (cursor - columns).coerceAtLeast(0)
+            PadAction.DOWN -> (cursor + columns).coerceAtMost(count - 1)
+            else -> cursor
+        }
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun ShortcutPalette(keys: List<SmartKey>, onPress: (SmartKey) -> Unit, onClose: () -> Unit) {
+    val distinct = keys.distinctBy { it.id }
+    LaunchedEffect(distinct) {
+        PaletteNav.count = distinct.size
+        PaletteNav.cursor = PaletteNav.cursor.coerceIn(0, maxOf(0, distinct.size - 1))
+    }
+    PaletteNav.pressCurrent = { distinct.getOrNull(PaletteNav.cursor)?.let(onPress) }
+    Box(
+        Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.55f)).pointerInput(Unit) { detectTapGestures { onClose() } },
+        contentAlignment = Alignment.Center,
+    ) {
+        Column(
+            Modifier.widthIn(max = 720.dp).padding(16.dp).clip(RoundedCornerShape(14.dp)).background(Palette.surface).padding(14.dp)
+        ) {
+            Text("Atalhos", fontWeight = FontWeight.SemiBold)
+            Text("D-pad escolhe · A envia · B ou Start fecha", color = Palette.muted, fontSize = 12.sp)
+            Spacer(Modifier.height(10.dp))
+            // The D-pad moves by the real number of columns on screen.
+            androidx.compose.foundation.layout.BoxWithConstraints {
+                val cols = maxOf(1, ((maxWidth + 8.dp) / 158.dp).toInt())
+                LaunchedEffect(cols) { PaletteNav.columns = cols }
+            }
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp), maxItemsInEachRow = PaletteNav.columns) {
+                distinct.forEachIndexed { i, k ->
+                    val focused = i == PaletteNav.cursor
+                    Column(
+                        Modifier
+                            .width(150.dp)
+                            .heightIn(min = 56.dp)
+                            .clip(RoundedCornerShape(10.dp))
+                            .background(if (k.emphasis) Palette.blocked.copy(alpha = 0.2f) else Palette.surface2)
+                            .then(if (focused) Modifier.border(2.dp, Palette.accent, RoundedCornerShape(10.dp)) else Modifier)
+                            .pointerInput(k.id) { detectTapGestures { onPress(k); onClose() } }
+                            .padding(10.dp),
+                    ) {
+                        Text(k.label, fontFamily = Mono, fontSize = 16.sp, color = if (k.emphasis) Palette.blocked else Palette.text)
+                        if (k.hint.isNotBlank()) Text(k.hint, color = Palette.muted, fontSize = 11.sp, maxLines = 2)
+                    }
+                }
+            }
+            TextButton(onClick = onClose, modifier = Modifier.align(Alignment.End)) { Text("Fechar") }
+        }
+    }
+}
+
+/** Gamepad input while a terminal is on screen. Returns true when handled. */
+fun handlePadInTerminal(action: PadAction, handle: TerminalHandle, paletteOpen: Boolean): Boolean {
+    if (paletteOpen) {
+        when (action) {
+            PadAction.UP, PadAction.DOWN, PadAction.LEFT, PadAction.RIGHT -> PaletteNav.move(action)
+            PadAction.ENTER -> PaletteNav.pressCurrent()
+            else -> return false
+        }
+        return true
+    }
+    if (action == PadAction.BOTTOM) { handle.bottom(); return true }
+    val sink = handle.sink ?: return false
+    return GamepadMap.sendToTerminal(action, sink)
+}
+

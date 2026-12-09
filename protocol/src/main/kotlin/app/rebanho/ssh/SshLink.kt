@@ -1,0 +1,166 @@
+package app.rebanho.ssh
+
+import app.rebanho.protocol.HcConnection
+import com.jcraft.jsch.ChannelExec
+import com.jcraft.jsch.HostKey
+import com.jcraft.jsch.HostKeyRepository
+import com.jcraft.jsch.JSch
+import com.jcraft.jsch.Session
+import com.jcraft.jsch.UserInfo
+import org.bouncycastle.crypto.generators.Ed25519KeyPairGenerator
+import org.bouncycastle.crypto.params.Ed25519KeyGenerationParameters
+import org.bouncycastle.crypto.params.Ed25519PrivateKeyParameters
+import org.bouncycastle.crypto.params.Ed25519PublicKeyParameters
+import org.bouncycastle.crypto.util.OpenSSHPrivateKeyUtil
+import org.bouncycastle.crypto.util.OpenSSHPublicKeyUtil
+import java.security.SecureRandom
+import java.security.MessageDigest
+import java.util.Base64
+
+/** The device's own SSH identity: an Ed25519 key pair made on the device. */
+class SshIdentity(val privateKey: ByteArray, val publicKey: ByteArray) {
+    /** The line to paste into `~/.ssh/authorized_keys`. */
+    val authorizedKeysLine: String get() = String(publicKey).trim()
+
+    companion object {
+        /** Ed25519 via BouncyCastle, written as OpenSSH's own key format (JSch reads it back). */
+        fun generate(comment: String): SshIdentity {
+            val gen = Ed25519KeyPairGenerator()
+            gen.init(Ed25519KeyGenerationParameters(SecureRandom()))
+            val pair = gen.generateKeyPair()
+            val priv = pair.private as Ed25519PrivateKeyParameters
+            val pub = pair.public as Ed25519PublicKeyParameters
+            val blob = OpenSSHPrivateKeyUtil.encodePrivateKey(priv)
+            val pem = buildString {
+                append("-----BEGIN OPENSSH PRIVATE KEY-----\n")
+                Base64.getEncoder().encodeToString(blob).chunked(70).forEach { append(it).append('\n') }
+                append("-----END OPENSSH PRIVATE KEY-----\n")
+            }
+            val pubLine = "ssh-ed25519 " + Base64.getEncoder().encodeToString(OpenSSHPublicKeyUtil.encodePublicKey(pub)) + " " + comment + "\n"
+            return SshIdentity(pem.toByteArray(), pubLine.toByteArray())
+        }
+    }
+}
+
+data class SshTarget(
+    val host: String,
+    val port: Int = 22,
+    val user: String,
+    /** Run on the server; it must speak herdr-core's API on stdin/stdout. */
+    val command: String = DEFAULT_COMMAND,
+) {
+    companion object {
+        /** Non-interactive SSH rarely has ~/.local/bin on PATH, so try both. */
+        const val DEFAULT_COMMAND =
+            "sh -c 'if command -v hc >/dev/null 2>&1; then exec hc connect; else exec \"\$HOME/.local/bin/hc\" connect; fi'"
+    }
+}
+
+/** The server's host key, as a person compares it: `SHA256:...`, like `ssh-keygen -lf`. */
+data class HostKeySeen(val type: String, val fingerprint: String, val base64: String)
+
+class UnknownHostKeyException(val seen: HostKeySeen) :
+    Exception("host key not trusted yet: ${seen.type} ${seen.fingerprint}")
+
+class HostKeyMismatchException(val seen: HostKeySeen, val pinned: String) :
+    Exception("HOST KEY CHANGED: ${seen.fingerprint} (expected $pinned)")
+
+/**
+ * One SSH session to the machine running herdr-core. Each [openHc] is a new exec channel running
+ * `hc connect`, so the event stream and the framed connection never block each other's reads.
+ */
+class SshLink(
+    private val target: SshTarget,
+    private val identity: SshIdentity,
+    /** Base64 host key accepted before (trust on first use); null to learn it. */
+    private val pinnedHostKey: String?,
+) {
+    private var session: Session? = null
+    var hostKey: HostKeySeen? = null
+        private set
+
+    val isConnected get() = session?.isConnected == true
+
+    fun connect(timeoutMs: Int = 15_000) {
+        val jsch = JSch()
+        jsch.addIdentity("rebanho", identity.privateKey, identity.publicKey, null)
+        var seen: HostKeySeen? = null
+        jsch.hostKeyRepository = object : HostKeyRepository {
+            override fun check(host: String?, key: ByteArray): Int {
+                val b64 = Base64.getEncoder().encodeToString(key)
+                seen = HostKeySeen(keyType(key), fingerprint(key), b64)
+                return when (pinnedHostKey) {
+                    null -> HostKeyRepository.NOT_INCLUDED
+                    b64 -> HostKeyRepository.OK
+                    else -> HostKeyRepository.CHANGED
+                }
+            }
+            override fun add(hostkey: HostKey?, ui: UserInfo?) {}
+            override fun remove(host: String?, type: String?) {}
+            override fun remove(host: String?, type: String?, key: ByteArray?) {}
+            override fun getKnownHostsRepositoryID() = "rebanho"
+            override fun getHostKey(): Array<HostKey> = emptyArray()
+            override fun getHostKey(host: String?, type: String?): Array<HostKey> = emptyArray()
+        }
+        val s = jsch.getSession(target.user, target.host, target.port)
+        s.setConfig("StrictHostKeyChecking", "yes")
+        s.setConfig("PreferredAuthentications", "publickey")
+        s.setServerAliveInterval(15_000)
+        s.setServerAliveCountMax(3)
+        try {
+            s.connect(timeoutMs)
+        } catch (e: com.jcraft.jsch.JSchException) {
+            val k = seen
+            if (k != null && pinnedHostKey == null) throw UnknownHostKeyException(k)
+            if (k != null && pinnedHostKey != k.base64) throw HostKeyMismatchException(k, pinnedHostKey ?: "")
+            throw e
+        }
+        hostKey = seen
+        session = s
+    }
+
+    /** A new `hc connect` on its own channel. Call [HcConnection.connect] next. */
+    fun openHc(name: String, onClosed: (Throwable?) -> Unit = {}): HcConnection {
+        val s = session ?: error("not connected")
+        val ch = s.openChannel("exec") as ChannelExec
+        ch.setCommand(target.command)
+        ch.setErrStream(System.err, true)
+        val input = ch.inputStream
+        val output = ch.outputStream
+        ch.connect(10_000)
+        return HcConnection(input, output, name) { err ->
+            runCatching { ch.disconnect() }
+            onClosed(err)
+        }
+    }
+
+    fun close() {
+        runCatching { session?.disconnect() }
+        session = null
+    }
+
+    companion object {
+        /**
+         * Android has no JDK 15+ EdDSA/XDH: point JSch at its BouncyCastle implementations.
+         * Harmless on a desktop JVM; call once before the first connect.
+         */
+        fun preferBouncyCastle() {
+            JSch.setConfig("ssh-ed25519", "com.jcraft.jsch.bc.SignatureEd25519")
+            JSch.setConfig("ssh-ed448", "com.jcraft.jsch.bc.SignatureEd448")
+            JSch.setConfig("keypairgen.eddsa", "com.jcraft.jsch.bc.KeyPairGenEdDSA")
+            JSch.setConfig("xdh", "com.jcraft.jsch.bc.XDH")
+        }
+
+        fun fingerprint(key: ByteArray): String {
+            val digest = MessageDigest.getInstance("SHA-256").digest(key)
+            return "SHA256:" + Base64.getEncoder().withoutPadding().encodeToString(digest)
+        }
+
+        fun keyType(key: ByteArray): String {
+            if (key.size < 4) return "?"
+            val len = ((key[0].toInt() and 0xFF) shl 24) or ((key[1].toInt() and 0xFF) shl 16) or
+                ((key[2].toInt() and 0xFF) shl 8) or (key[3].toInt() and 0xFF)
+            return if (len in 1..64 && key.size >= 4 + len) String(key, 4, len) else "?"
+        }
+    }
+}

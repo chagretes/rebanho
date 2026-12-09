@@ -1,0 +1,405 @@
+package app.rebanho.ui
+
+import android.Manifest
+import android.content.Intent
+import android.hardware.input.InputManager
+import android.net.Uri
+import android.os.Build
+import android.os.Bundle
+import android.view.InputDevice
+import android.view.KeyEvent
+import android.view.MotionEvent
+import android.widget.Toast
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.compose.setContent
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.core.content.FileProvider
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.WindowInsetsControllerCompat
+import app.rebanho.RebanhoApp
+import app.rebanho.data.LinkState
+import app.rebanho.protocol.Terminal
+import app.rebanho.service.Notifier
+import app.rebanho.term.GamepadMap
+import app.rebanho.term.PadAction
+import app.rebanho.term.StickReader
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import java.io.File
+
+class MainActivity : ComponentActivity() {
+    private val app get() = RebanhoApp.instance
+
+    // Screen state the activity also drives (gamepad, intents).
+    private var selected by mutableStateOf<String?>(null)
+    private var showDashboardNarrow by mutableStateOf(true)
+    private var showSetup by mutableStateOf(false)
+    private var paletteOpen by mutableStateOf(false)
+    private var padHelp by mutableStateOf(false)
+    private var padCursor by mutableStateOf<String?>(null)
+    private var showSpaces by mutableStateOf(true)
+    private var gamepadConnected by mutableStateOf(false)
+    private var fullScreen by mutableStateOf(false)
+    private var pendingImage by mutableStateOf<Uri?>(null)
+    private var pendingText by mutableStateOf<String?>(null)
+    private var wide = false
+    private val handle = TerminalHandle()
+    private val stick = StickReader(onAction = { onPad(it) }, onScroll = { handle.sink?.scroll(it) })
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        WindowCompat.setDecorFitsSystemWindows(window, false)
+        fullScreen = app.settings.immersive
+        showSpaces = app.settings.showSpaces
+        applyImmersive()
+        selected = app.settings.lastTerminal
+        gamepadConnected = hasGamepad()
+        getSystemService(InputManager::class.java).registerInputDeviceListener(object : InputManager.InputDeviceListener {
+            override fun onInputDeviceAdded(deviceId: Int) {
+                val was = gamepadConnected
+                gamepadConnected = hasGamepad()
+                if (!was && gamepadConnected) padHelp = true
+            }
+            override fun onInputDeviceRemoved(deviceId: Int) { gamepadConnected = hasGamepad() }
+            override fun onInputDeviceChanged(deviceId: Int) { gamepadConnected = hasGamepad() }
+        }, null)
+        handleIntent(intent)
+
+        setContent { RebanhoTheme { Root() } }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        handleIntent(intent)
+    }
+
+    private fun handleIntent(intent: Intent?) {
+        intent ?: return
+        intent.getStringExtra(Notifier.EXTRA_TERMINAL)?.let { open(it) }
+        if (intent.action == Intent.ACTION_SEND) {
+            if (intent.type?.startsWith("image/") == true) {
+                @Suppress("DEPRECATION")
+                val uri = intent.getParcelableExtra<Uri>(Intent.EXTRA_STREAM)
+                if (uri != null) {
+                    pendingImage = uri
+                    if (selected == null) Toast.makeText(this, "Escolha o terminal que vai receber a imagem", Toast.LENGTH_LONG).show()
+                    else showDashboardNarrow = false
+                }
+            } else {
+                intent.getStringExtra(Intent.EXTRA_TEXT)?.let {
+                    pendingText = it
+                    if (selected != null) showDashboardNarrow = false
+                }
+            }
+        }
+    }
+
+    private fun open(address: String) {
+        selected = address
+        padCursor = address
+        app.settings.lastTerminal = address
+        showDashboardNarrow = false
+        paletteOpen = false
+    }
+
+    private fun hasGamepad(): Boolean = InputDevice.getDeviceIds().any { id ->
+        val d = InputDevice.getDevice(id) ?: return@any false
+        val s = d.sources
+        !d.isVirtual && ((s and InputDevice.SOURCE_GAMEPAD) == InputDevice.SOURCE_GAMEPAD || (s and InputDevice.SOURCE_JOYSTICK) == InputDevice.SOURCE_JOYSTICK)
+    }
+
+    private fun applyImmersive() {
+        val c = WindowInsetsControllerCompat(window, window.decorView)
+        if (fullScreen) {
+            c.hide(WindowInsetsCompat.Type.systemBars())
+            c.systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+        } else {
+            c.show(WindowInsetsCompat.Type.systemBars())
+        }
+    }
+
+    private val terminalOnScreen get() = selected != null && (wide || !showDashboardNarrow) && !showSetup
+
+    // ---- gamepad ----
+
+    override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+        if (GamepadMap.isGamepad(event)) {
+            val action = GamepadMap.buttons[event.keyCode]
+            if (action != null) {
+                if (event.action == KeyEvent.ACTION_DOWN) {
+                    // Arrows repeat while held; buttons fire once.
+                    val repeatOk = action in setOf(PadAction.UP, PadAction.DOWN, PadAction.LEFT, PadAction.RIGHT, PadAction.PAGE_UP, PadAction.PAGE_DOWN)
+                    if (event.repeatCount == 0 || repeatOk) onPad(action)
+                }
+                return true
+            }
+        }
+        // A terminal on screen owns the keyboard: keys must never click app buttons that happen
+        // to hold Compose focus (Enter on a focused list row would open another terminal).
+        val term = handle.view
+        if (terminalOnScreen && !paletteOpen && term != null && term.isAttachedToWindow && !event.isSystemNavKey()) {
+            if (!term.hasFocus()) term.requestFocus()
+            return when (event.action) {
+                KeyEvent.ACTION_DOWN -> term.onKeyDown(event.keyCode, event)
+                KeyEvent.ACTION_UP -> term.onKeyUp(event.keyCode, event)
+                KeyEvent.ACTION_MULTIPLE -> term.onKeyMultiple(event.keyCode, event.repeatCount, event)
+                else -> super.dispatchKeyEvent(event)
+            } || super.dispatchKeyEvent(event)
+        }
+        return super.dispatchKeyEvent(event)
+    }
+
+    /** Back, home and volume stay with the system. */
+    private fun KeyEvent.isSystemNavKey() = keyCode == KeyEvent.KEYCODE_BACK || keyCode == KeyEvent.KEYCODE_HOME ||
+        keyCode == KeyEvent.KEYCODE_VOLUME_UP || keyCode == KeyEvent.KEYCODE_VOLUME_DOWN ||
+        keyCode == KeyEvent.KEYCODE_APP_SWITCH || keyCode == KeyEvent.KEYCODE_POWER
+
+    override fun dispatchGenericMotionEvent(event: MotionEvent): Boolean {
+        if (GamepadMap.isJoystick(event)) return stick.onMotion(event)
+        return super.dispatchGenericMotionEvent(event)
+    }
+
+    private fun onPad(action: PadAction) {
+        if (padHelp) { padHelp = false; return }
+        if (showSetup) return
+        when (action) {
+            PadAction.PALETTE -> if (terminalOnScreen) { paletteOpen = !paletteOpen; return }
+            PadAction.DASHBOARD -> {
+                paletteOpen = false
+                if (!wide) showDashboardNarrow = !showDashboardNarrow || selected == null
+                padCursor = selected ?: padOrder().firstOrNull()?.address
+                dashboardFocus = !dashboardFocus || !wide
+                return
+            }
+            PadAction.PREV_TERMINAL, PadAction.NEXT_TERMINAL -> {
+                val order = padOrder()
+                if (order.isEmpty()) return
+                val i = order.indexOfFirst { it.address == selected }
+                val next = if (action == PadAction.NEXT_TERMINAL) (i + 1).mod(order.size) else (i - 1).mod(order.size)
+                open(order[next].address)
+                dashboardFocus = false
+                return
+            }
+            PadAction.ESC -> if (paletteOpen) { paletteOpen = false; return }
+            else -> {}
+        }
+        if (dashboardActive()) {
+            onPadDashboard(action)
+        } else if (terminalOnScreen) {
+            handlePadInTerminal(action, handle, paletteOpen)
+        }
+    }
+
+    /** In two-pane mode, Select moves the pad between the list and the terminal. */
+    private var dashboardFocus by mutableStateOf(false)
+
+    private fun dashboardActive(): Boolean =
+        !showSetup && ((!wide && (showDashboardNarrow || selected == null)) || (wide && (dashboardFocus || selected == null)))
+
+    /** The gamepad walks the spaces tree, or the agents list when the tree is hidden. */
+    private fun padOrder() = app.repo.fleet.value.let { if (showSpaces) it.ordered else it.agents }
+
+    private fun onPadDashboard(action: PadAction) {
+        val order = padOrder()
+        if (order.isEmpty()) return
+        val i = order.indexOfFirst { it.address == padCursor }.let { if (it < 0) 0 else it }
+        when (action) {
+            PadAction.UP -> padCursor = order[(i - 1).coerceAtLeast(0)].address
+            PadAction.DOWN -> padCursor = order[(i + 1).coerceAtMost(order.size - 1)].address
+            PadAction.ENTER, PadAction.RIGHT -> { open(order[i].address); dashboardFocus = false }
+            else -> {}
+        }
+    }
+
+    override fun onPause() {
+        super.onPause()
+        stick.stop()
+        handle.remote?.focus(false)
+    }
+
+    override fun onResume() {
+        super.onResume()
+        handle.remote?.focus(true)
+    }
+
+    // ---- UI ----
+
+    @Composable
+    private fun Root() {
+        val link by app.repo.link.collectAsState()
+        val fleet by app.repo.fleet.collectAsState()
+        val connection by app.repo.connection.collectAsState()
+
+        // Android 13+ asks before showing notifications (the Note 8 on Android 9 never asks).
+        val notifPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {}
+        LaunchedEffect(Unit) {
+            if (Build.VERSION.SDK_INT >= 33) notifPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
+        }
+
+        val pickImage = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri -> if (uri != null) pendingImage = uri }
+        var photoUri by remember { mutableStateOf<Uri?>(null) }
+        val takePhoto = rememberLauncherForActivityResult(ActivityResultContracts.TakePicture()) { ok -> if (ok) pendingImage = photoUri }
+
+        if (link is LinkState.NotConfigured || showSetup) {
+            SetupScreen(onBack = if (link is LinkState.NotConfigured) null else ({ showSetup = false }))
+            BackHandler(enabled = showSetup) { showSetup = false }
+            return
+        }
+
+        val current: Terminal? = fleet.find(selected)
+
+        BoxWithConstraints(Modifier.fillMaxSize().background(Palette.bg)) {
+            wide = maxWidth >= 700.dp
+            val compact = maxHeight < 500.dp
+            val listWidth = if (maxWidth > 1100.dp) 360.dp else 300.dp
+            val padded = if (fullScreen) Modifier.fillMaxSize().imePadding() else Modifier.fillMaxSize().safeDrawingPadding().imePadding()
+
+            val dashboard: @Composable (Modifier) -> Unit = { m ->
+                Box(m) {
+                    DashboardScreen(
+                        fleet = fleet, link = link, selected = selected,
+                        padCursor = if (gamepadConnected && dashboardActive()) padCursor else null,
+                        compact = compact, gamepadConnected = gamepadConnected,
+                        showSpaces = showSpaces, split = app.settings.spacesSplit,
+                        onShowSpaces = { showSpaces = it; app.settings.showSpaces = it },
+                        onSplit = { app.settings.spacesSplit = it },
+                        onOpen = { open(it.address) },
+                        onInterrupt = { t ->
+                            val api = connection?.api ?: return@DashboardScreen
+                            app.scope.launch(Dispatchers.IO) { runCatching { api.interrupt(t.address) } }
+                        },
+                        onSettings = { showSetup = true },
+                        onShowPadHelp = { padHelp = true },
+                    )
+                }
+            }
+            val terminalPane: @Composable (Modifier, Boolean) -> Unit = { m, showBack ->
+                Box(m) {
+                    if (current == null) {
+                        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                            Text(
+                                if (selected == null) "Escolha um terminal" else "Terminal não está mais vivo",
+                                color = Palette.muted,
+                            )
+                        }
+                    } else {
+                        TerminalPane(
+                            terminal = current,
+                            connection = connection,
+                            compact = compact,
+                            immersive = fullScreen,
+                            handle = handle,
+                            paletteOpen = paletteOpen,
+                            onPaletteClose = { paletteOpen = false },
+                            onBack = if (showBack) ({ showDashboardNarrow = true }) else null,
+                            onToggleImmersive = {
+                                fullScreen = !fullScreen
+                                app.settings.immersive = fullScreen
+                                applyImmersive()
+                            },
+                            onPickImage = { pickImage.launch("image/*") },
+                            onTakePhoto = {
+                                val dir = File(cacheDir, "camera").apply { mkdirs() }
+                                val f = File(dir, "foto-${System.currentTimeMillis()}.jpg")
+                                photoUri = FileProvider.getUriForFile(this@MainActivity, "$packageName.files", f)
+                                takePhoto.launch(photoUri!!)
+                            },
+                            pendingImage = pendingImage,
+                            onImageHandled = { pendingImage = null },
+                        )
+                        // Text shared from another app goes in as a paste, without Enter.
+                        LaunchedEffect(pendingText, handle.remote) {
+                            val text = pendingText ?: return@LaunchedEffect
+                            handle.remote?.let { it.paste(text); pendingText = null }
+                        }
+                    }
+                }
+            }
+
+            Box(padded) {
+                if (wide) {
+                    Row(Modifier.fillMaxSize()) {
+                        // Note 8 landscape / DeX: list and terminal side by side.
+                        dashboard(Modifier.width(listWidth).fillMaxHeight())
+                        Spacer(Modifier.width(1.dp).fillMaxHeight().background(Palette.line))
+                        terminalPane(Modifier.weight(1f).fillMaxHeight(), false)
+                    }
+                } else {
+                    if (showDashboardNarrow || selected == null) dashboard(Modifier.fillMaxSize())
+                    else terminalPane(Modifier.fillMaxSize(), true)
+                    BackHandler(enabled = !showDashboardNarrow && selected != null) {
+                        if (paletteOpen) paletteOpen = false else showDashboardNarrow = true
+                    }
+                }
+            }
+        }
+
+        HostKeyDialogs(link)
+        if (padHelp) PadHelp { padHelp = false }
+    }
+}
+
+@Composable
+private fun PadHelp(onClose: () -> Unit) {
+    AlertDialog(
+        onDismissRequest = onClose,
+        title = { Text("Controle conectado") },
+        text = {
+            Column {
+                listOf(
+                    "A" to "Enter",
+                    "B" to "Esc",
+                    "X" to "Tab",
+                    "Y" to "⇧Tab (modo do Claude)",
+                    "D-pad / analógico esq." to "setas",
+                    "Analógico dir. · L2 / R2" to "rolar",
+                    "L1 / R1" to "terminal anterior / próximo",
+                    "L3" to "Ctrl+C",
+                    "R3" to "voltar ao fim",
+                    "Start" to "paleta de atalhos",
+                    "Select" to "painel ⇄ terminal",
+                ).forEach { (b, what) ->
+                    Row(Modifier.padding(vertical = 3.dp)) {
+                        Text(b, fontFamily = Mono, color = Palette.accent, modifier = Modifier.width(170.dp), fontSize = 13.sp)
+                        Text(what, fontSize = 13.sp)
+                    }
+                }
+                Spacer(Modifier.height(6.dp))
+                Text("Qualquer botão fecha este aviso.", color = Palette.muted, fontSize = 12.sp, modifier = Modifier.clip(RoundedCornerShape(4.dp)))
+            }
+        },
+        confirmButton = { TextButton(onClick = onClose) { Text("Entendi") } },
+    )
+}

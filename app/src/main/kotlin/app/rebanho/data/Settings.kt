@@ -1,0 +1,97 @@
+package app.rebanho.data
+
+import android.content.Context
+import android.os.Build
+import app.rebanho.ssh.SshIdentity
+import app.rebanho.ssh.SshTarget
+import java.io.File
+
+data class HostConfig(
+    val host: String = "",
+    val port: Int = 22,
+    val user: String = "",
+    val command: String = SshTarget.DEFAULT_COMMAND,
+    /** Base64 host key accepted on first contact. */
+    val pinnedHostKey: String? = null,
+    val pinnedFingerprint: String? = null,
+) {
+    val isComplete get() = host.isNotBlank() && user.isNotBlank()
+    fun target() = SshTarget(host.trim(), port, user.trim(), command.ifBlank { SshTarget.DEFAULT_COMMAND })
+}
+
+/** Small, private storage: one host, the device key, and a few UI preferences. */
+class Settings(private val context: Context) {
+    private val prefs = context.getSharedPreferences("rebanho", Context.MODE_PRIVATE)
+    private val keyDir = File(context.noBackupFilesDir, "ssh").apply { mkdirs() }
+
+    var host: HostConfig
+        get() = HostConfig(
+            host = prefs.getString("host", "") ?: "",
+            port = prefs.getInt("port", 22),
+            user = prefs.getString("user", "") ?: "",
+            command = prefs.getString("command", null) ?: SshTarget.DEFAULT_COMMAND,
+            pinnedHostKey = prefs.getString("pinnedHostKey", null),
+            pinnedFingerprint = prefs.getString("pinnedFingerprint", null),
+        )
+        set(v) {
+            prefs.edit()
+                .putString("host", v.host)
+                .putInt("port", v.port)
+                .putString("user", v.user)
+                .putString("command", v.command)
+                .putString("pinnedHostKey", v.pinnedHostKey)
+                .putString("pinnedFingerprint", v.pinnedFingerprint)
+                .apply()
+        }
+
+    /** The device's Ed25519 key, made once and kept in no-backup app storage. */
+    val identity: SshIdentity by lazy {
+        val priv = File(keyDir, "id_ed25519")
+        val pub = File(keyDir, "id_ed25519.pub")
+        if (priv.exists() && pub.exists()) {
+            SshIdentity(priv.readBytes(), pub.readBytes())
+        } else {
+            val made = SshIdentity.generate("rebanho@" + Build.MODEL.replace(' ', '-'))
+            priv.writeBytes(made.privateKey)
+            pub.writeBytes(made.publicKey)
+            priv.setReadable(false, false); priv.setReadable(true, true)
+            made
+        }
+    }
+
+    var fontSize: Int
+        get() = prefs.getInt("fontSize", 28)
+        set(v) = prefs.edit().putInt("fontSize", v).apply()
+
+    var keepConnected: Boolean
+        get() = prefs.getBoolean("keepConnected", true)
+        set(v) = prefs.edit().putBoolean("keepConnected", v).apply()
+
+    var immersive: Boolean
+        get() = prefs.getBoolean("immersive", false)
+        set(v) = prefs.edit().putBoolean("immersive", v).apply()
+
+    var lastTerminal: String?
+        get() = prefs.getString("lastTerminal", null)
+        set(v) = prefs.edit().putString("lastTerminal", v).apply()
+
+    /** How often each smart key was used, per program profile: "claude:esc" -> 12. */
+    /** Sidebar: whether the spaces tree shows, and the share of height it takes over the agents list. */
+    var showSpaces: Boolean
+        get() = prefs.getBoolean("showSpaces", true)
+        set(v) = prefs.edit().putBoolean("showSpaces", v).apply()
+
+    var spacesSplit: Float
+        get() = prefs.getFloat("spacesSplit", 0.5f)
+        set(v) = prefs.edit().putFloat("spacesSplit", v).apply()
+
+    fun keyUses(profile: String): Map<String, Int> =
+        prefs.all.filterKeys { it.startsWith("uses:$profile:") }
+            .mapNotNull { (k, v) -> (v as? Int)?.let { k.removePrefix("uses:$profile:") to it } }
+            .toMap()
+
+    fun countKeyUse(profile: String, key: String) {
+        val k = "uses:$profile:$key"
+        prefs.edit().putInt(k, prefs.getInt(k, 0) + 1).apply()
+    }
+}

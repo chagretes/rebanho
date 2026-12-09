@@ -1,0 +1,12 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp" android:height="108dp"
+    android:viewportWidth="108" android:viewportHeight="108">
+    <!-- Three sheep-ish dots over a prompt: a small herd of terminals. -->
+    <path android:fillColor="#7FD48B" android:pathData="M30,40m-7,0a7,7 0,1 1,14 0a7,7 0,1 1,-14 0"/>
+    <path android:fillColor="#7FD48B" android:pathData="M54,36m-8,0a8,8 0,1 1,16 0a8,8 0,1 1,-16 0"/>
+    <path android:fillColor="#7FD48B" android:pathData="M78,40m-7,0a7,7 0,1 1,14 0a7,7 0,1 1,-14 0"/>
+    <path android:strokeColor="#E6EDF3" android:strokeWidth="6" android:strokeLineCap="round" android:strokeLineJoin="round"
+        android:pathData="M30,62 L42,72 L30,82"/>
+    <path android:strokeColor="#E6EDF3" android:strokeWidth="6" android:strokeLineCap="round"
+        android:pathData="M52,82 L76,82"/>
+</vector>
