@@ -6,6 +6,8 @@ import android.content.ClipboardManager
 import android.content.Intent
 import android.net.Uri
 import android.widget.Toast
+import app.rebanho.L10n
+import app.rebanho.R
 import app.rebanho.protocol.LinkFinder
 import android.content.Context
 import android.os.VibrationEffect
@@ -140,14 +142,14 @@ class TermClient(
                 return true
             }
             context.getSystemService(ClipboardManager::class.java).setPrimaryClip(ClipData.newPlainText("caminho", path))
-            Toast.makeText(context, "Arquivo do Mac: caminho copiado", Toast.LENGTH_SHORT).show()
+            Toast.makeText(context, L10n.str(R.string.main_mac_file_path_copied), Toast.LENGTH_SHORT).show()
             return true
         }
         return try {
             context.startActivity(Intent(Intent.ACTION_VIEW, uri).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
             true
         } catch (_: ActivityNotFoundException) {
-            Toast.makeText(context, "Nenhum app abre este link", Toast.LENGTH_SHORT).show()
+            Toast.makeText(context, L10n.str(R.string.main_no_app_link), Toast.LENGTH_SHORT).show()
             true
         }
     }

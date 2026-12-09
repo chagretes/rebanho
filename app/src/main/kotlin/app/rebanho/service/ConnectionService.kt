@@ -14,6 +14,7 @@ import android.os.IBinder
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
+import app.rebanho.L10n
 import app.rebanho.R
 import app.rebanho.RebanhoApp
 import app.rebanho.data.LinkState
@@ -34,7 +35,7 @@ class ConnectionService : Service() {
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         val app = application as RebanhoApp
-        val first = build(app, "Conectando ao Mac…")
+        val first = build(app, L10n.str(R.string.core_notif_connecting))
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
             startForeground(ID, first, ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC)
         } else {
@@ -53,14 +54,14 @@ class ConnectionService : Service() {
                         val waiting = fleet.attention.size
                         val working = fleet.terminals.count { it.statusWord == "working" }
                         buildString {
-                            append("${fleet.terminals.size} terminais")
-                            if (working > 0) append(" · $working trabalhando")
-                            if (waiting > 0) append(" · $waiting esperando você")
+                            append(L10n.plural(R.plurals.core_notif_terminals, fleet.terminals.size))
+                            if (working > 0) append(" · ").append(L10n.plural(R.plurals.core_notif_working, working))
+                            if (waiting > 0) append(" · ").append(L10n.plural(R.plurals.core_notif_waiting, waiting))
                         }
                     }
-                    is LinkState.Connecting -> "Conectando ao Mac…"
-                    is LinkState.Failed -> "Sem conexão: ${link.message}"
-                    else -> "Desconectado"
+                    is LinkState.Connecting -> L10n.str(R.string.core_notif_connecting)
+                    is LinkState.Failed -> L10n.str(R.string.core_notif_failed, link.message)
+                    else -> L10n.str(R.string.core_notif_disconnected)
                 }
                 getSystemService(NotificationManager::class.java).notify(ID, build(app, text))
             }
@@ -93,14 +94,14 @@ class Notifier(private val context: Context) {
     fun onStatusChange(change: FleetState.Change.StatusChanged) {
         val t = change.terminal
         val (title, text) = when (change.to) {
-            "blocked" -> "Esperando você: ${t.displayName}" to (t.status?.msg?.takeIf { it.isNotBlank() } ?: when (t.status?.kind) {
-                "permission" -> "Pedindo permissão"
-                "question" -> "Fez uma pergunta"
-                "auth" -> "Precisa de login"
-                else -> "Parado esperando resposta"
+            "blocked" -> L10n.str(R.string.core_notif_blocked_title, t.displayName) to (t.status?.msg?.takeIf { it.isNotBlank() } ?: when (t.status?.kind) {
+                "permission" -> L10n.str(R.string.core_notif_blocked_permission)
+                "question" -> L10n.str(R.string.core_notif_blocked_question)
+                "auth" -> L10n.str(R.string.core_notif_blocked_auth)
+                else -> L10n.str(R.string.core_notif_blocked_waiting)
             })
-            "error" -> "Erro: ${t.displayName}" to (t.status?.msg ?: "O agente reportou um erro")
-            "done" -> if (change.from == "working") "Terminou: ${t.displayName}" to (t.status?.msg ?: "Pronto para a próxima") else return
+            "error" -> L10n.str(R.string.core_notif_error_title, t.displayName) to (t.status?.msg ?: L10n.str(R.string.core_notif_error_text))
+            "done" -> if (change.from == "working") L10n.str(R.string.core_notif_done_title, t.displayName) to (t.status?.msg ?: L10n.str(R.string.core_notif_done_text)) else return
             else -> return
         }
         if (Build.VERSION.SDK_INT >= 33 &&

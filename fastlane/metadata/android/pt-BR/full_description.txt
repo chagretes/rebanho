@@ -1,0 +1,13 @@
+<p>O Rebanho é um cliente Android nativo para o <a href="https://github.com/herdrdev/herdr">herdr</a>, o espaço de terminais para agentes de IA. Ele conversa direto com o herdr do seu computador pelo SSH e põe spaces, terminais e agentes no seu bolso.</p>
+<ul>
+<li><b>Painel</b> com spaces e agentes lado a lado com o terminal, e o estado de cada agente: trabalhando, pedindo permissão, terminado.</li>
+<li><b>Terminal nativo</b> com barra de atalhos (Ctrl, Alt, Esc, Tab, setas) e respostas com um toque quando um agente pede permissão.</li>
+<li><b>Mandar imagens</b> da galeria ou da câmera para o terminal; tocar no caminho de uma imagem abre o arquivo do computador em tela cheia.</li>
+<li><b>Controle (gamepad)</b>, telas altas, Samsung DeX e janelas redimensionáveis.</li>
+<li><b>Mods do celular:</b> telas que você (ou um agente) escreve em qualquer linguagem, rodam no computador e o app desenha como cartões, badges, abas e botões.</li>
+<li><b>Aparência:</b> 17 temas, qualquer cor de destaque, fundos em degradê, aurora, padrão ou foto, fonte e cores do terminal, cursor, arredondamento e escala. O tema vira um código para compartilhar.</li>
+<li>Notificações quando um agente precisa de você, com a opção de manter a conexão em segundo plano.</li>
+</ul>
+<p><b>Requisitos:</b> um computador com o herdr (comando <tt>hc</tt>) e SSH ligado. O app gera uma chave SSH só dele; você adiciona uma linha em <tt>~/.ssh/authorized_keys</tt>.</p>
+<p><b>Privacidade:</b> o app não fala com nenhum servidor além do seu computador. Sem contas, sem analytics, sem anúncios.</p>
+<p>Disponível em português, inglês, espanhol, francês e alemão.</p>

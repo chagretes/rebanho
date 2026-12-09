@@ -71,6 +71,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontFamily
@@ -79,6 +80,7 @@ import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import app.rebanho.R
 import app.rebanho.RebanhoApp
 import kotlin.math.roundToInt
 
@@ -90,10 +92,11 @@ fun AppearanceScreen(onBack: () -> Unit) {
     val look = Looks.state.value
     var picking by remember { mutableStateOf<Pair<String, (String?) -> Unit>?>(null) }
     var importing by remember { mutableStateOf(false) }
+    val photoFailed = stringResource(R.string.look_photo_open_failed)
     val pickPhoto = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
         if (uri != null) {
             if (importBackdrop(context, uri)) Looks.update { it.copy(backdrop = it.backdrop.copy(kind = "image"), panels = minOf(it.panels, 0.85f)) }
-            else Toast.makeText(context, "Não deu para abrir a foto", Toast.LENGTH_SHORT).show()
+            else Toast.makeText(context, photoFailed, Toast.LENGTH_SHORT).show()
         }
     }
 
@@ -101,9 +104,9 @@ fun AppearanceScreen(onBack: () -> Unit) {
         val wide = maxWidth >= 760.dp
         Column(Modifier.fillMaxSize()) {
             Row(Modifier.fillMaxWidth().background(Palette.surface).padding(horizontal = 4.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Voltar") }
-                Text("Aparência", fontSize = 20.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
-                IconButton(onClick = { Looks.set(Looks.surprise()) }) { Icon(Icons.Filled.Casino, "Surpreenda-me", tint = Palette.accent) }
+                IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.look_back)) }
+                Text(stringResource(R.string.look_title), fontSize = 20.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+                IconButton(onClick = { Looks.set(Looks.surprise()) }) { Icon(Icons.Filled.Casino, stringResource(R.string.look_surprise), tint = Palette.accent) }
             }
             if (wide) {
                 Row(Modifier.fillMaxSize()) {
@@ -133,7 +136,7 @@ private fun Sections(look: Appearance, pick: (Pair<String, (String?) -> Unit>) -
     val context = LocalContext.current
     val app = RebanhoApp.instance
 
-    Section("Tema") {
+    Section(stringResource(R.string.look_section_theme)) {
         FlowRow(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             THEMES.forEach { t ->
                 ThemeCard(t, selected = t.id == look.theme) { Looks.update { it.copy(theme = t.id, colors = emptyMap(), accent = null) } }
@@ -141,9 +144,9 @@ private fun Sections(look: Appearance, pick: (Pair<String, (String?) -> Unit>) -
         }
     }
 
-    Section("Cor de destaque") {
+    Section(stringResource(R.string.look_section_accent)) {
         FlowRow(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Swatch(Color(theme(look.theme).accent), selected = look.accent == null, label = "tema") { Looks.update { it.copy(accent = null) } }
+            Swatch(Color(theme(look.theme).accent), selected = look.accent == null, label = stringResource(R.string.look_accent_theme)) { Looks.update { it.copy(accent = null) } }
             ACCENTS.forEach { hex ->
                 Swatch(parseColor(hex)!!, selected = look.accent.equals(hex, true)) { Looks.update { it.copy(accent = hex) } }
             }
@@ -151,43 +154,43 @@ private fun Sections(look: Appearance, pick: (Pair<String, (String?) -> Unit>) -
         }
     }
 
-    Section("Fundo") {
+    Section(stringResource(R.string.look_section_background)) {
         val b = look.backdrop
         fun setB(f: (Backdrop) -> Backdrop) = Looks.update { it.copy(backdrop = f(it.backdrop)) }
-        Chips(BACKDROP_KINDS, b.kind) { k ->
+        Chips(backdropKinds(), b.kind) { k ->
             if (k == "image" && !Looks.imageFile.exists()) pickPhoto()
             else Looks.update { it.copy(backdrop = it.backdrop.copy(kind = k), panels = if (k == "solid") 1f else minOf(it.panels, 0.88f)) }
         }
         when (b.kind) {
             "solid", "gradient" -> {
-                ColorRow("Cor", parseColor(b.color) ?: Palette.bg, b.color != null, { pick((b.color ?: Palette.bg.hex()) to { c -> setB { it.copy(color = c) } }) }) { setB { it.copy(color = null) } }
+                ColorRow(stringResource(R.string.look_color), parseColor(b.color) ?: Palette.bg, b.color != null, { pick((b.color ?: Palette.bg.hex()) to { c -> setB { it.copy(color = c) } }) }) { setB { it.copy(color = null) } }
                 if (b.kind == "gradient") {
-                    ColorRow("Segunda cor", parseColor(b.color2) ?: androidx.compose.ui.graphics.lerp(Palette.bg, Palette.accent, 0.35f), b.color2 != null,
+                    ColorRow(stringResource(R.string.look_second_color), parseColor(b.color2) ?: androidx.compose.ui.graphics.lerp(Palette.bg, Palette.accent, 0.35f), b.color2 != null,
                         { pick((b.color2 ?: Palette.accent.hex()) to { c -> setB { it.copy(color2 = c) } }) }) { setB { it.copy(color2 = null) } }
-                    Label("Direção")
+                    Label(stringResource(R.string.look_direction))
                     Chips(listOf(270 to "↑", 315 to "↗", 0 to "→", 45 to "↘", 90 to "↓", 135 to "↙", 180 to "←", 225 to "↖"), b.angle) { a -> setB { it.copy(angle = a) } }
                 }
             }
-            "aurora" -> Hint("Luzes suaves nas cores de destaque, de trabalho e de atenção do tema.")
+            "aurora" -> Hint(stringResource(R.string.look_aurora_hint))
             "pattern" -> {
-                Chips(listOf("dots" to "Pontos", "grid" to "Grade", "diagonal" to "Diagonais", "sheep" to "Ovelhas", "waves" to "Ondas", "plus" to "Cruzes"), b.pattern) { p -> setB { it.copy(pattern = p) } }
-                ColorRow("Cor do padrão", parseColor(b.color2) ?: Palette.accent, b.color2 != null,
+                Chips(listOf("dots" to stringResource(R.string.look_pattern_dots), "grid" to stringResource(R.string.look_pattern_grid), "diagonal" to stringResource(R.string.look_pattern_diagonal), "sheep" to stringResource(R.string.look_pattern_sheep), "waves" to stringResource(R.string.look_pattern_waves), "plus" to stringResource(R.string.look_pattern_plus)), b.pattern) { p -> setB { it.copy(pattern = p) } }
+                ColorRow(stringResource(R.string.look_pattern_color), parseColor(b.color2) ?: Palette.accent, b.color2 != null,
                     { pick((b.color2 ?: Palette.accent.hex()) to { c -> setB { it.copy(color2 = c) } }) }) { setB { it.copy(color2 = null) } }
-                SliderRow("Intensidade", b.patternAlpha, 0.03f..0.35f, pct(b.patternAlpha / 0.35f)) { v -> setB { it.copy(patternAlpha = v) } }
-                SliderRow("Tamanho", b.patternSize, 0.5f..2.2f, "${(b.patternSize * 100).roundToInt()}%") { v -> setB { it.copy(patternSize = v) } }
+                SliderRow(stringResource(R.string.look_intensity), b.patternAlpha, 0.03f..0.35f, pct(b.patternAlpha / 0.35f)) { v -> setB { it.copy(patternAlpha = v) } }
+                SliderRow(stringResource(R.string.look_size), b.patternSize, 0.5f..2.2f, "${(b.patternSize * 100).roundToInt()}%") { v -> setB { it.copy(patternSize = v) } }
             }
             "image" -> {
-                OutlinedButton(onClick = pickPhoto) { Icon(Icons.Filled.Image, null); Spacer(Modifier.width(8.dp)); Text("Trocar foto") }
-                SliderRow("Escurecer", b.dim, 0f..0.95f, pct(b.dim)) { v -> setB { it.copy(dim = v) } }
-                Label("Desfoque")
-                Chips(listOf(0 to "Nenhum", 1 to "Leve", 2 to "Médio", 3 to "Forte"), b.blur) { v -> setB { it.copy(blur = v) } }
+                OutlinedButton(onClick = pickPhoto) { Icon(Icons.Filled.Image, null); Spacer(Modifier.width(8.dp)); Text(stringResource(R.string.look_change_photo)) }
+                SliderRow(stringResource(R.string.look_dim), b.dim, 0f..0.95f, pct(b.dim)) { v -> setB { it.copy(dim = v) } }
+                Label(stringResource(R.string.look_blur))
+                Chips(listOf(0 to stringResource(R.string.look_blur_none), 1 to stringResource(R.string.look_blur_light), 2 to stringResource(R.string.look_blur_medium), 3 to stringResource(R.string.look_blur_strong)), b.blur) { v -> setB { it.copy(blur = v) } }
             }
         }
-        SliderRow("Opacidade dos painéis", look.panels, 0.35f..1f, pct(look.panels)) { v -> Looks.update { it.copy(panels = v) } }
+        SliderRow(stringResource(R.string.look_panel_opacity), look.panels, 0.35f..1f, pct(look.panels)) { v -> Looks.update { it.copy(panels = v) } }
     }
 
-    Section("Terminal") {
-        Label("Fonte")
+    Section(stringResource(R.string.look_section_terminal)) {
+        Label(stringResource(R.string.look_font))
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             FONTS.forEach { f ->
                 val on = f.id == look.font
@@ -198,35 +201,35 @@ private fun Sections(look: Appearance, pick: (Pair<String, (String?) -> Unit>) -
                         .clickable { Looks.update { it.copy(font = f.id) } }.padding(horizontal = 12.dp, vertical = 8.dp),
                 ) {
                     Text("{ ok } =>", fontFamily = family, fontSize = 16.sp, color = if (on) Palette.accent else Palette.text)
-                    Text(f.name, fontSize = 11.sp, color = Palette.muted)
+                    Text(f.title(), fontSize = 11.sp, color = Palette.muted)
                 }
             }
         }
         var size by remember { mutableIntStateOf(app.settings.fontSize) }
-        SliderRow("Tamanho da fonte", size.toFloat(), 14f..64f, "$size") { v -> size = v.roundToInt(); app.settings.fontSize = size }
-        Label("Cores do terminal")
+        SliderRow(stringResource(R.string.look_font_size), size.toFloat(), 14f..64f, "$size") { v -> size = v.roundToInt(); app.settings.fontSize = size }
+        Label(stringResource(R.string.look_term_colors))
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Choice("Iguais ao app", look.termTheme == null) { Looks.update { it.copy(termTheme = null) } }
-            THEMES.forEach { t -> Choice(t.name, look.termTheme == t.id, dots = t) { Looks.update { it.copy(termTheme = t.id) } } }
+            Choice(stringResource(R.string.look_same_as_app), look.termTheme == null) { Looks.update { it.copy(termTheme = null) } }
+            THEMES.forEach { t -> Choice(t.title(), look.termTheme == t.id, dots = t) { Looks.update { it.copy(termTheme = t.id) } } }
         }
-        SliderRow("Opacidade do fundo", look.termOpacity, 0f..1f, pct(look.termOpacity)) { v -> Looks.update { it.copy(termOpacity = v) } }
-        Hint("Abaixo de 100% o fundo do app (foto, padrão) aparece atrás do texto.")
-        Label("Cursor")
-        Chips(listOf(0 to "█ Bloco", 1 to "▁ Sublinhado", 2 to "▏ Barra"), look.cursor) { c -> Looks.update { it.copy(cursor = c) } }
-        SwitchRow("Cursor piscando", look.cursorBlink) { v -> Looks.update { it.copy(cursorBlink = v) } }
+        SliderRow(stringResource(R.string.look_bg_opacity), look.termOpacity, 0f..1f, pct(look.termOpacity)) { v -> Looks.update { it.copy(termOpacity = v) } }
+        Hint(stringResource(R.string.look_bg_opacity_hint))
+        Label(stringResource(R.string.look_cursor))
+        Chips(listOf(0 to "█ " + stringResource(R.string.look_cursor_block), 1 to "▁ " + stringResource(R.string.look_cursor_underline), 2 to "▏ " + stringResource(R.string.look_cursor_bar)), look.cursor) { c -> Looks.update { it.copy(cursor = c) } }
+        SwitchRow(stringResource(R.string.look_cursor_blink), look.cursorBlink) { v -> Looks.update { it.copy(cursorBlink = v) } }
     }
 
-    Section("Interface") {
-        SliderRow("Cantos arredondados", look.roundness, 0f..2f, when { look.roundness < 0.15f -> "retos"; look.roundness > 1.6f -> "bem redondos"; else -> pct(look.roundness / 2f) }) { v -> Looks.update { it.copy(roundness = v) } }
-        SliderRow("Tamanho da interface", look.uiScale, 0.8f..1.3f, pct(look.uiScale)) { v -> Looks.update { it.copy(uiScale = (v * 20).roundToInt() / 20f) } }
-        SliderRow("Tamanho do texto", look.textScale, 0.8f..1.4f, pct(look.textScale)) { v -> Looks.update { it.copy(textScale = (v * 20).roundToInt() / 20f) } }
-        SliderRow("Altura das teclas", look.keyHeight.toFloat(), 32f..64f, "${look.keyHeight} dp") { v -> Looks.update { it.copy(keyHeight = v.roundToInt()) } }
-        SwitchRow("Interface com a fonte do terminal", look.monoUi) { v -> Looks.update { it.copy(monoUi = v) } }
-        SwitchRow("Animações (pulso dos agentes)", look.animations) { v -> Looks.update { it.copy(animations = v) } }
+    Section(stringResource(R.string.look_section_interface)) {
+        SliderRow(stringResource(R.string.look_roundness), look.roundness, 0f..2f, when { look.roundness < 0.15f -> stringResource(R.string.look_roundness_square); look.roundness > 1.6f -> stringResource(R.string.look_roundness_very); else -> pct(look.roundness / 2f) }) { v -> Looks.update { it.copy(roundness = v) } }
+        SliderRow(stringResource(R.string.look_ui_size), look.uiScale, 0.8f..1.3f, pct(look.uiScale)) { v -> Looks.update { it.copy(uiScale = (v * 20).roundToInt() / 20f) } }
+        SliderRow(stringResource(R.string.look_text_size), look.textScale, 0.8f..1.4f, pct(look.textScale)) { v -> Looks.update { it.copy(textScale = (v * 20).roundToInt() / 20f) } }
+        SliderRow(stringResource(R.string.look_key_height), look.keyHeight.toFloat(), 32f..64f, "${look.keyHeight} dp") { v -> Looks.update { it.copy(keyHeight = v.roundToInt()) } }
+        SwitchRow(stringResource(R.string.look_mono_ui), look.monoUi) { v -> Looks.update { it.copy(monoUi = v) } }
+        SwitchRow(stringResource(R.string.look_animations), look.animations) { v -> Looks.update { it.copy(animations = v) } }
     }
 
-    Section("Cores avançadas") {
-        Hint("Troque qualquer cor do tema. Toque em ✕ para voltar à do tema.")
+    Section(stringResource(R.string.look_section_advanced)) {
+        Hint(stringResource(R.string.look_advanced_hint))
         UI_ROLES.forEach { (role, name) ->
             val custom = if (role == "accent") look.accent else look.colors[role]
             val shown = when (role) {
@@ -235,23 +238,26 @@ private fun Sections(look: Appearance, pick: (Pair<String, (String?) -> Unit>) -
                 else -> Palette.error
             }
             fun set(c: String?) = Looks.update { if (role == "accent") it.copy(accent = c) else it.copy(colors = if (c == null) it.colors - role else it.colors + (role to c)) }
-            ColorRow(name, shown, custom != null, { pick(shown.hex() to { c -> set(c) }) }) { set(null) }
+            ColorRow(stringResource(name), shown, custom != null, { pick(shown.hex() to { c -> set(c) }) }) { set(null) }
         }
     }
 
-    Section("Compartilhar") {
-        Hint("O tema vira um código curto: mande para alguém colar no Rebanho dele. A foto de fundo não vai junto.")
+    Section(stringResource(R.string.look_section_share)) {
+        Hint(stringResource(R.string.look_share_hint))
+        val clipLabel = stringResource(R.string.look_share_clip_label)
+        val copied = stringResource(R.string.look_share_copied)
+        val chooser = stringResource(R.string.look_share_chooser)
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             OutlinedButton(onClick = {
-                context.getSystemService(ClipboardManager::class.java).setPrimaryClip(ClipData.newPlainText("tema do Rebanho", Looks.encode()))
-                Toast.makeText(context, "Código do tema copiado", Toast.LENGTH_SHORT).show()
-            }) { Icon(Icons.Filled.ContentCopy, null); Spacer(Modifier.width(6.dp)); Text("Copiar") }
+                context.getSystemService(ClipboardManager::class.java).setPrimaryClip(ClipData.newPlainText(clipLabel, Looks.encode()))
+                Toast.makeText(context, copied, Toast.LENGTH_SHORT).show()
+            }) { Icon(Icons.Filled.ContentCopy, null); Spacer(Modifier.width(6.dp)); Text(stringResource(R.string.look_copy)) }
             OutlinedButton(onClick = {
                 val send = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, Looks.encode())
-                context.startActivity(Intent.createChooser(send, "Compartilhar tema"))
-            }) { Icon(Icons.Filled.Share, null); Spacer(Modifier.width(6.dp)); Text("Enviar") }
-            OutlinedButton(onClick = import) { Icon(Icons.Filled.ContentPaste, null); Spacer(Modifier.width(6.dp)); Text("Colar código") }
-            OutlinedButton(onClick = { Looks.set(Appearance()) }) { Icon(Icons.Filled.RestartAlt, null); Spacer(Modifier.width(6.dp)); Text("Restaurar padrão") }
+                context.startActivity(Intent.createChooser(send, chooser))
+            }) { Icon(Icons.Filled.Share, null); Spacer(Modifier.width(6.dp)); Text(stringResource(R.string.look_send)) }
+            OutlinedButton(onClick = import) { Icon(Icons.Filled.ContentPaste, null); Spacer(Modifier.width(6.dp)); Text(stringResource(R.string.look_paste_code)) }
+            OutlinedButton(onClick = { Looks.set(Appearance()) }) { Icon(Icons.Filled.RestartAlt, null); Spacer(Modifier.width(6.dp)); Text(stringResource(R.string.look_reset_default)) }
         }
     }
     Spacer(Modifier.height(40.dp))
@@ -278,7 +284,7 @@ private fun Preview(look: Appearance, compact: Boolean) {
                         Text("api · claude", fontWeight = FontWeight.Medium, fontSize = 14.sp)
                         Text("~/Codes/api", color = Palette.muted, fontSize = 11.sp)
                     }
-                    Text("pedindo permissão", color = Palette.blocked, fontSize = 11.sp,
+                    Text(stringResource(R.string.look_status_permission), color = Palette.blocked, fontSize = 11.sp,
                         modifier = Modifier.clip(RoundedCornerShape(50)).background(Palette.blocked.copy(alpha = 0.14f)).padding(horizontal = 8.dp, vertical = 2.dp))
                 }
                 val termBg = if (look.termTheme == null) Palette.bg else Color(tt.bg)
@@ -286,16 +292,20 @@ private fun Preview(look: Appearance, compact: Boolean) {
                     Modifier.fillMaxWidth().weight(1f).clip(rounded(10)).background(termBg.copy(alpha = look.termOpacity)).padding(10.dp),
                 ) {
                     val mono = Palette.monoFont
+                    val passed = stringResource(R.string.look_preview_passed)
+                    val failed = stringResource(R.string.look_preview_failed)
+                    val warning = stringResource(R.string.look_preview_warning)
+                    val sheep = stringResource(R.string.look_preview_sheep)
                     Text(buildAnnotatedString {
-                        withStyle(SpanStyle(color = ansi(2))) { append("felipe") }
+                        withStyle(SpanStyle(color = ansi(2))) { append("dev") }
                         withStyle(SpanStyle(color = fg)) { append(":") }
                         withStyle(SpanStyle(color = ansi(4))) { append("~/api") }
                         withStyle(SpanStyle(color = fg)) { append(" $ npm test\n") }
-                        withStyle(SpanStyle(color = ansi(10))) { append("✓ 42 passaram ") }
-                        withStyle(SpanStyle(color = ansi(9))) { append("✗ 1 falhou\n") }
-                        withStyle(SpanStyle(color = ansi(3))) { append("⚠ aviso ") }
+                        withStyle(SpanStyle(color = ansi(10))) { append("✓ $passed ") }
+                        withStyle(SpanStyle(color = ansi(9))) { append("✗ $failed\n") }
+                        withStyle(SpanStyle(color = ansi(3))) { append("⚠ $warning ") }
                         withStyle(SpanStyle(color = ansi(5))) { append("const ") }
-                        withStyle(SpanStyle(color = ansi(6))) { append("ovelha") }
+                        withStyle(SpanStyle(color = ansi(6))) { append(sheep) }
                         withStyle(SpanStyle(color = fg)) { append(" = 🐑\n$ ") }
                     }, fontFamily = mono, fontSize = 12.sp, lineHeight = 16.sp)
                     val cursorColor = if (look.termTheme == null) Palette.accent else Color(tt.accent)
@@ -304,7 +314,7 @@ private fun Preview(look: Appearance, compact: Boolean) {
                     }.background(cursorColor))
                 }
                 if (!compact) Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    listOf("Esc", "Tab", "↑", "↓", "1 sim").forEachIndexed { i, k ->
+                    listOf("Esc", "Tab", "↑", "↓", stringResource(R.string.look_preview_yes)).forEachIndexed { i, k ->
                         Text(k, fontFamily = Mono, fontSize = 12.sp, color = if (i == 4) Palette.blocked else Palette.text,
                             modifier = Modifier.clip(rounded(7)).background(Palette.surface2).padding(horizontal = 10.dp, vertical = 5.dp))
                     }
@@ -339,13 +349,15 @@ private fun ThemeCard(t: ThemeSpec, selected: Boolean, onClick: () -> Unit) {
         Row(verticalAlignment = Alignment.Top, modifier = Modifier.height(32.dp)) {
             Box(Modifier.padding(top = 3.dp).size(10.dp).clip(CircleShape).background(Color(t.accent)))
             Spacer(Modifier.width(6.dp))
-            Text(t.name, color = Color(t.fg), fontSize = 12.sp, lineHeight = 14.sp, maxLines = 2, fontWeight = FontWeight.Medium, modifier = Modifier.weight(1f))
-            if (selected) Icon(Icons.Filled.Check, null, tint = Palette.accent, modifier = Modifier.size(14.dp))
+            Text(t.title(), color = Color(t.fg), fontSize = 12.sp, lineHeight = 14.sp, maxLines = 2, fontWeight = FontWeight.Medium, modifier = Modifier.weight(1f))
         }
         Row(horizontalArrangement = Arrangement.spacedBy(3.dp)) {
             listOf(1, 2, 3, 4, 5, 6).forEach { Box(Modifier.size(11.dp).clip(rounded(3)).background(Color(t.ansi[if (t.dark) it + 8 else it]))) }
         }
-        Box(Modifier.fillMaxWidth().height(5.dp).clip(RoundedCornerShape(50)).background(Color(t.fg).copy(alpha = 0.25f)))
+        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.height(14.dp)) {
+            Box(Modifier.weight(1f).height(5.dp).clip(RoundedCornerShape(50)).background(Color(t.fg).copy(alpha = 0.25f)))
+            if (selected) { Spacer(Modifier.width(6.dp)); Icon(Icons.Filled.Check, null, tint = Palette.accent, modifier = Modifier.size(14.dp)) }
+        }
     }
 }
 
@@ -368,7 +380,7 @@ private fun AddSwatch(onClick: () -> Unit) {
             .background(Brush.sweepGradient(listOf(Color.Red, Color.Yellow, Color.Green, Color.Cyan, Color.Blue, Color.Magenta, Color.Red)))
             .clickable(onClick = onClick),
         contentAlignment = Alignment.Center,
-    ) { Icon(Icons.Filled.Add, "Outra cor", tint = Color.White) }
+    ) { Icon(Icons.Filled.Add, stringResource(R.string.look_other_color), tint = Color.White) }
 }
 
 @Composable
@@ -423,9 +435,9 @@ private fun ColorRow(label: String, color: Color, custom: Boolean, onPick: () ->
         Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f)) {
             Text(label, fontSize = 14.sp)
-            Text(if (custom) color.hex() else "do tema", fontSize = 11.sp, color = Palette.muted, fontFamily = Mono)
+            Text(if (custom) color.hex() else stringResource(R.string.look_from_theme), fontSize = 11.sp, color = Palette.muted, fontFamily = Mono)
         }
-        if (custom) IconButton(onClick = onClear) { Icon(Icons.Filled.Close, "Voltar à do tema", tint = Palette.muted) }
+        if (custom) IconButton(onClick = onClear) { Icon(Icons.Filled.Close, stringResource(R.string.look_reset_to_theme), tint = Palette.muted) }
     }
 }
 
@@ -444,7 +456,7 @@ fun ColorPickerDialog(initial: String, onDismiss: () -> Unit, onPick: (String) -
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Escolha a cor") },
+        title = { Text(stringResource(R.string.look_pick_color)) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
                 Box(Modifier.fillMaxWidth().height(56.dp).clip(rounded(12)).background(color()).border(1.dp, Palette.line, rounded(12)))
@@ -476,8 +488,8 @@ fun ColorPickerDialog(initial: String, onDismiss: () -> Unit, onPick: (String) -
                 )
             }
         },
-        confirmButton = { TextButton(onClick = { onPick(color().hex()) }) { Text("Usar") } },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancelar") } },
+        confirmButton = { TextButton(onClick = { onPick(color().hex()) }) { Text(stringResource(R.string.look_use)) } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.look_cancel)) } },
     )
 }
 
@@ -508,12 +520,16 @@ private fun ImportDialog(onDismiss: () -> Unit) {
     val parsed = Looks.decode(text)
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Colar tema") },
+        title = { Text(stringResource(R.string.look_paste_theme)) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedTextField(text, { text = it }, placeholder = { Text("{\"theme\":…}") }, minLines = 3, maxLines = 6, textStyle = androidx.compose.ui.text.TextStyle(fontFamily = Mono, fontSize = 12.sp))
                 Text(
-                    when { text.isBlank() -> "Cole o código que alguém mandou."; parsed == null -> "Esse código não é um tema do Rebanho."; else -> "Tema ${theme(parsed.theme).name} · fundo ${BACKDROP_KINDS.toMap()[parsed.backdrop.kind]?.lowercase() ?: parsed.backdrop.kind}" },
+                    when {
+                        text.isBlank() -> stringResource(R.string.look_import_empty)
+                        parsed == null -> stringResource(R.string.look_import_invalid)
+                        else -> stringResource(R.string.look_import_summary, theme(parsed.theme).title(), backdropKinds().toMap()[parsed.backdrop.kind] ?: parsed.backdrop.kind)
+                    },
                     color = if (text.isNotBlank() && parsed == null) Palette.error else Palette.muted, fontSize = 12.sp,
                 )
             }
@@ -524,10 +540,16 @@ private fun ImportDialog(onDismiss: () -> Unit) {
                 // A shared theme can't bring the sender's photo: fall back to an aurora if this phone has none.
                 Looks.set(if (p.backdrop.kind == "image" && !Looks.imageFile.exists()) p.copy(backdrop = p.backdrop.copy(kind = "aurora")) else p)
                 onDismiss()
-            }) { Text("Aplicar") }
+            }) { Text(stringResource(R.string.look_apply)) }
         },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancelar") } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.look_cancel)) } },
     )
 }
 
-private val BACKDROP_KINDS = listOf("solid" to "Cor", "gradient" to "Degradê", "aurora" to "Aurora", "pattern" to "Padrão", "image" to "Foto")
+private val BACKDROP_KINDS = listOf(
+    "solid" to R.string.look_color, "gradient" to R.string.look_kind_gradient, "aurora" to R.string.look_kind_aurora,
+    "pattern" to R.string.look_kind_pattern, "image" to R.string.look_kind_image,
+)
+
+@Composable
+private fun backdropKinds(): List<Pair<String, String>> = BACKDROP_KINDS.map { (k, res) -> k to stringResource(res) }

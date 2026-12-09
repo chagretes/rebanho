@@ -1,7 +1,7 @@
 {
-  "title": "Meu Mac",
+  "title": "My Mac",
   "icon": "💻",
-  "description": "Exemplo: o computador, downloads e terminais",
+  "description": "Example: this computer, downloads and terminals",
   "run": ["python3", "-I", "main.py"],
   "refresh": 30
 }

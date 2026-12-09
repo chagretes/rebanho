@@ -1,6 +1,8 @@
 package app.rebanho.data
 
 import android.util.Log
+import app.rebanho.L10n
+import app.rebanho.R
 import app.rebanho.protocol.FleetLayout
 import app.rebanho.protocol.FleetState
 import app.rebanho.protocol.HcApi
@@ -78,6 +80,21 @@ private fun agentPriority(state: String?) = when (state) {
     "working" -> 2
     "idle" -> 1
     else -> 0
+}
+
+/**
+ * Translates the few fixed (Portuguese) messages the :protocol module's SshLink throws, which has
+ * no Android resources; any other message is returned unchanged. For error text shown to the person.
+ */
+fun describeSshMessage(msg: String): String {
+    val timedOut = Regex("""^demorou demais \((\d+)s\)$""").find(msg)
+    return when {
+        msg == "sem conexão" -> L10n.str(R.string.core_ssh_not_connected)
+        msg == "saída grande demais" -> L10n.str(R.string.core_ssh_output_too_big)
+        msg == "não deu para ler" -> L10n.str(R.string.core_ssh_read_failed)
+        timedOut != null -> L10n.str(R.string.core_ssh_timed_out, timedOut.groupValues[1].toInt())
+        else -> msg
+    }
 }
 
 /** A connection generation: attach streams opened on it die with it. */
@@ -252,7 +269,7 @@ class HerdrRepository(private val settings: Settings, private val scope: Corouti
                 layoutJob?.cancel()
                 _connection.value = null
             }
-            throw java.io.IOException("conexão com o hc caiu")
+            throw java.io.IOException(L10n.str(R.string.core_hc_connection_dropped))
         } finally {
             events.close()
             main.close()
@@ -262,18 +279,28 @@ class HerdrRepository(private val settings: Settings, private val scope: Corouti
 
     private fun publish(fleet: FleetState, layout: HerdrAppDoc?) {
         val terminals = fleet.terminals
-        _fleet.value = FleetUi(FleetLayout.group(terminals, layout), terminals.filter { it.isLive })
+        _fleet.value = FleetUi(FleetLayout.group(terminals, layout, L10n.str(R.string.core_other_space)), terminals.filter { it.isLive })
+    }
+
+    /** After a language change: renames the "Other" group already on screen. */
+    fun relabel() {
+        val name = L10n.str(R.string.core_other_space)
+        val other = FleetLayout.OTHER_ID
+        _fleet.value = _fleet.value.let { f ->
+            f.copy(spaces = f.spaces.map { s ->
+                if (s.id != other) s else s.copy(name = name, tabs = s.tabs.map { t -> if (t.id == other) t.copy(name = name) else t })
+            })
+        }
     }
 
     private fun describe(e: Throwable): String {
         val msg = (e.cause?.message ?: e.message ?: e.javaClass.simpleName)
         return when {
-            msg.contains("Auth fail", true) || msg.contains("Auth cancel", true) ->
-                "O Mac recusou a chave. Cole a chave pública do app em ~/.ssh/authorized_keys."
-            msg.contains("timeout", true) || msg.contains("timed out", true) -> "Sem resposta do Mac (rede ou Login Remoto desligado)."
-            msg.contains("refused", true) -> "Conexão recusada: ligue o Login Remoto (SSH) no Mac."
-            msg.contains("UnknownHost", true) || msg.contains("Unable to resolve", true) -> "Endereço do Mac não encontrado."
-            else -> msg
+            msg.contains("Auth fail", true) || msg.contains("Auth cancel", true) -> L10n.str(R.string.core_link_auth_refused)
+            msg.contains("timeout", true) || msg.contains("timed out", true) -> L10n.str(R.string.core_link_timeout)
+            msg.contains("refused", true) -> L10n.str(R.string.core_link_refused)
+            msg.contains("UnknownHost", true) || msg.contains("Unable to resolve", true) -> L10n.str(R.string.core_link_unknown_host)
+            else -> describeSshMessage(msg)
         }
     }
 

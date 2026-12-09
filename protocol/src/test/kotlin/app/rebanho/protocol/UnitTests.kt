@@ -65,7 +65,7 @@ class FleetStateTest {
             """{"spaces":[{"id":"sp1","name":"wm","folder":"/c/wm","tabs":[{"id":"tb1","name":"","root":{"type":"row","children":[{"type":"block","content":{"terminal":"t1"}}]}}]}]}"""
         )
         val spaces = FleetLayout.group(listOf(a, b), doc)
-        assertEquals(listOf("wm", "Outros"), spaces.map { it.name })
+        assertEquals(listOf("wm", "Other"), spaces.map { it.name })
         assertEquals(listOf("t1"), spaces[0].terminals.map { it.address })
         assertEquals(listOf("t2"), spaces[1].terminals.map { it.address })
     }

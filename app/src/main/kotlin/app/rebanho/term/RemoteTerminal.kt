@@ -1,7 +1,10 @@
 package app.rebanho.term
 
 import android.util.Log
+import app.rebanho.L10n
+import app.rebanho.R
 import app.rebanho.data.Connection
+import app.rebanho.data.describeSshMessage
 import app.rebanho.protocol.HcStream
 import app.rebanho.protocol.StreamSink
 import com.termux.terminal.TerminalSession
@@ -98,15 +101,17 @@ class RemoteTerminal(
                     override fun onClose(reason: JsonObject?) {
                         stream = null
                         if (reason == null) {
-                            _state.value = State.Ended("conexão caiu, reconectando…", lineDropped = true)
-                            session.markClosed(0, "conexão caiu, reconectando…")
+                            val dropped = L10n.str(R.string.core_terminal_line_dropped)
+                            _state.value = State.Ended(dropped, lineDropped = true)
+                            session.markClosed(0, dropped)
                         } else {
                             val why = reason["reason"]?.jsonPrimitive?.contentOrNull
                             val code = reason["exit_code"]?.jsonPrimitive?.intOrNull
                             val text = when (why) {
-                                null -> "desconectado"
-                                "exited" -> "programa terminou" + (code?.let { " (código $it)" } ?: "")
-                                "killed" -> "programa encerrado"
+                                null -> L10n.str(R.string.core_terminal_disconnected)
+                                "exited" -> if (code != null) L10n.str(R.string.core_terminal_exited_code, code)
+                                    else L10n.str(R.string.core_terminal_exited)
+                                "killed" -> L10n.str(R.string.core_terminal_killed)
                                 else -> why
                             }
                             // Kept terminals restart as a shell: the screen reattaches on `restarted`.
@@ -122,8 +127,8 @@ class RemoteTerminal(
                 _state.value = State.Live
             } catch (e: Exception) {
                 Log.w("Rebanho", "attach $address failed", e)
-                _state.value = State.Ended(e.message ?: "não deu para abrir o terminal", lineDropped = false)
-                session.markClosed(1, e.message ?: "erro")
+                _state.value = State.Ended(e.message?.let(::describeSshMessage) ?: L10n.str(R.string.core_terminal_open_failed), lineDropped = false)
+                session.markClosed(1, e.message?.let(::describeSshMessage) ?: L10n.str(R.string.core_terminal_error))
             }
         }
     }

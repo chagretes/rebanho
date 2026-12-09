@@ -1,0 +1,13 @@
+<p>Rebanho es un cliente Android nativo para <a href="https://github.com/herdrdev/herdr">herdr</a>, el espacio de terminales para agentes de IA. Habla directamente con herdr en tu ordenador por SSH y pone tus spaces, terminales y agentes en tu bolsillo.</p>
+<ul>
+<li><b>Panel</b> con spaces y agentes junto al terminal, y el estado de cada agente: trabajando, pidiendo permiso, terminado.</li>
+<li><b>Terminal nativo</b> con barra de atajos (Ctrl, Alt, Esc, Tab, flechas) y respuestas de un toque cuando un agente pide permiso.</li>
+<li><b>Enviar imágenes</b> desde la galería o la cámara al terminal; toca la ruta de una imagen para verla a pantalla completa.</li>
+<li><b>Mando (gamepad)</b>, pantallas altas, Samsung DeX y ventanas redimensionables.</li>
+<li><b>Mods móviles:</b> pantallas que tú (o un agente) escribes en cualquier lenguaje, se ejecutan en tu ordenador y la app las dibuja como tarjetas, insignias, pestañas y botones.</li>
+<li><b>Apariencia:</b> 17 temas, cualquier color de acento, fondos degradado, aurora, patrón o foto, fuentes y colores del terminal, cursor, redondeo y escala. Comparte un tema como un código corto.</li>
+<li>Notificaciones cuando un agente te necesita, con la opción de mantener la conexión en segundo plano.</li>
+</ul>
+<p><b>Requisitos:</b> un ordenador con herdr (el comando <tt>hc</tt>) y SSH activado. La app crea su propia clave SSH; añades una línea a <tt>~/.ssh/authorized_keys</tt>.</p>
+<p><b>Privacidad:</b> la app no habla con ningún servidor salvo tu propio ordenador. Sin cuentas, sin analíticas, sin anuncios.</p>
+<p>Disponible en español, inglés, portugués, francés y alemán.</p>

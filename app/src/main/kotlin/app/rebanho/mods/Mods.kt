@@ -1,5 +1,7 @@
 package app.rebanho.mods
 
+import app.rebanho.L10n
+import app.rebanho.R
 import app.rebanho.protocol.HcJson
 import app.rebanho.ssh.SshLink
 import kotlinx.serialization.json.JsonArray
@@ -39,9 +41,9 @@ object ModHost {
             "printf 'KIT%s\\n' \"\$(cat .rebanho-kit 2>/dev/null)\"; for f in */mod.json; do [ -f \"\$f\" ] || continue; " +
             "printf '\\036%s\\037' \"\${f%/mod.json}\"; cat \"\$f\"; done"
         val r = ssh.exec(cmd, timeoutMs = 20_000)
-        if (r.exit != 0) throw java.io.IOException(r.err.trim().ifBlank { "não deu para listar os mods" })
+        if (r.exit != 0) throw java.io.IOException(r.err.trim().ifBlank { L10n.str(R.string.mods_err_list) })
         val head = r.text.substringBefore(RS).lines()
-        val dir = head.firstOrNull { it.startsWith("DIR") }?.removePrefix("DIR") ?: throw java.io.IOException("pasta de mods desconhecida")
+        val dir = head.firstOrNull { it.startsWith("DIR") }?.removePrefix("DIR") ?: throw java.io.IOException(L10n.str(R.string.mods_err_dir_unknown))
         val kit = head.firstOrNull { it.startsWith("KIT") }?.removePrefix("KIT")?.trim()?.toIntOrNull()
         val mods = r.text.split(RS).drop(1).filter { US in it }.map { chunk ->
             val name = chunk.substringBefore(US)
@@ -58,29 +60,33 @@ object ModHost {
                     refresh = (o["refresh"] as? JsonPrimitive)?.intOrNull ?: 0,
                 )
             } catch (e: Exception) {
-                ModInfo(name, name, "⚠", "mod.json inválido: ${e.message}", emptyList(), 0)
+                ModInfo(name, name, "⚠", L10n.str(R.string.mods_err_invalid_json, e.message ?: ""), emptyList(), 0)
             }
         }.sortedBy { it.title.lowercase() }
         return ModListing(dir, kit, mods)
     }
 
-    /** Runs the mod with [request] on stdin and returns the screen it printed. */
+    /**
+     * Runs the mod with [request] on stdin and returns the screen it printed. The request gets a
+     * `locale` (BCP 47 tag of the app's language) so the mod can answer in the person's language.
+     */
     fun call(ssh: SshLink, mod: ModInfo, request: JsonObject, timeoutMs: Long = 300_000): JsonObject {
         if (mod.run.isEmpty()) throw java.io.IOException(mod.description)
+        val full = JsonObject(request + ("locale" to JsonPrimitive(L10n.tag())))
         val argv = mod.run.joinToString(" ") { SshLink.quote(it) }
         val inner = "cd $HOME/${SshLink.quote(mod.name)} && REBANHO=1 exec $argv"
-        val r = ssh.exec(ssh.loginShell(inner), stdin = request.toString().toByteArray(), timeoutMs = timeoutMs)
+        val r = ssh.exec(ssh.loginShell(inner), stdin = full.toString().toByteArray(), timeoutMs = timeoutMs)
         val text = r.text
         // A login shell may print something first: the screen is the last JSON object printed.
         val start = text.lastIndexOf("\n{").let { if (it >= 0) it + 1 else text.indexOf('{') }
         if (start < 0) {
             val why = r.err.trim().lines().lastOrNull { it.isNotBlank() } ?: text.trim().take(300)
-            throw java.io.IOException(if (why.isBlank()) "o mod não respondeu (saída ${r.exit})" else why)
+            throw java.io.IOException(if (why.isBlank()) L10n.str(R.string.mods_err_no_reply, r.exit) else why)
         }
         return try {
             HcJson.parseToJsonElement(text.substring(start)).jsonObject
         } catch (e: Exception) {
-            throw java.io.IOException("resposta inválida: ${e.message?.take(200)}")
+            throw java.io.IOException(L10n.str(R.string.mods_err_bad_reply, e.message?.take(200) ?: ""))
         }
     }
 }

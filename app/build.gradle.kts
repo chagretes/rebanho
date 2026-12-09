@@ -15,13 +15,23 @@ android {
         targetSdk = 35
         versionCode = 1
         versionName = "0.1.0"
+        // Only the languages the app is translated to; drops partial ones from libraries.
+        resourceConfigurations += listOf("en", "pt", "es", "fr", "de")
     }
 
     buildTypes {
         release {
-            isMinifyEnabled = false
-            signingConfig = signingConfigs.getByName("debug")
+            isMinifyEnabled = true
+            isShrinkResources = true
+            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
+            // Unsigned: F-Droid builds from source and signs with its own key.
+            vcsInfo.include = false
         }
+    }
+    dependenciesInfo {
+        // Google-signed dependency metadata; F-Droid asks apps to leave it out.
+        includeInApk = false
+        includeInBundle = false
     }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17

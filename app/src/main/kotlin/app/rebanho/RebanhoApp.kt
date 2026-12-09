@@ -31,6 +31,7 @@ class RebanhoApp : Application() {
 
     override fun onCreate() {
         super.onCreate()
+        L10n.init(this)
         instance = this
         // Android ships a stripped "BC" provider; put the full one in its place for JSch.
         Security.removeProvider("BC")
@@ -63,17 +64,21 @@ class RebanhoApp : Application() {
         })
     }
 
-    private fun createChannels() {
+    /**
+     * Creates the notification channels, or renames them in the current language (Android keeps
+     * the person's settings for an existing channel and only updates its name and description).
+     */
+    fun createChannels() {
         val nm = getSystemService(NotificationManager::class.java)
         nm.createNotificationChannel(
-            NotificationChannel(Notifier.CHANNEL_ATTENTION, "Agentes precisando de você", NotificationManager.IMPORTANCE_HIGH).apply {
-                description = "Um agente parou esperando resposta ou terminou."
+            NotificationChannel(Notifier.CHANNEL_ATTENTION, L10n.str(R.string.core_channel_attention_name), NotificationManager.IMPORTANCE_HIGH).apply {
+                description = L10n.str(R.string.core_channel_attention_description)
                 enableVibration(true)
             }
         )
         nm.createNotificationChannel(
-            NotificationChannel(Notifier.CHANNEL_LINK, "Conexão com o Mac", NotificationManager.IMPORTANCE_MIN).apply {
-                description = "Mantém o painel ao vivo com o app em segundo plano."
+            NotificationChannel(Notifier.CHANNEL_LINK, L10n.str(R.string.core_channel_link_name), NotificationManager.IMPORTANCE_MIN).apply {
+                description = L10n.str(R.string.core_channel_link_description)
                 setShowBadge(false)
             }
         )

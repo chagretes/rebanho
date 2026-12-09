@@ -39,9 +39,12 @@ phone shows.
 ## Request (stdin, JSON)
 
 ```json
-{ "terminal": "t3", "tab": "review", "state": {}, "action": { "name": "send", "args": {}, "text": "typed text" } }
+{ "locale": "pt-BR", "terminal": "t3", "tab": "review", "state": {},
+  "action": { "name": "send", "args": {}, "text": "typed text" } }
 ```
 
+- `locale`: the language the app is in, as a BCP 47 tag (`"en-US"`, `"pt-BR"`, `"es"`, `"fr-FR"`, `"de"`...).
+  Match on the part before the `-` and fall back to English. Missing on older apps: treat it as English.
 - `terminal`: the terminal last opened on the phone (may be missing).
 - `tab`: the selected tab (the last `tab` the mod returned, or the one tapped).
 - `state`: whatever the mod returned as `state` last time (the app keeps it while the mod is open).
@@ -106,6 +109,10 @@ phone shows.
 - Use tabs instead of very long lists.
 - After an action, return the updated screen and a short `toast` ("Restarted", "Sent").
 - Ask with `confirm` before anything destructive.
+- Language: write the text the person sees (titles, labels, toasts, errors) in the language of
+  `locale` when practical, falling back to English. A small dictionary of strings keyed by language
+  is enough (the example mod does this). A personal mod written in just one language is fine.
+  Text that comes from elsewhere (file names, PR titles, command output) stays as it is.
 
 ## herdr-core from a mod
 
@@ -122,9 +129,10 @@ Run it the way the phone does, from the mod's folder, and make sure it prints on
 ```sh
 cd <name> && echo '{}' | python3 -I main.py | python3 -m json.tool
 cd <name> && echo '{"action": {"name": "refresh"}}' | python3 -I main.py | python3 -m json.tool
+cd <name> && echo '{"locale": "en-US"}' | python3 -I main.py | python3 -m json.tool
 ```
 
 Also try each `run` action with its `args`. Then tell the person the chip will show up on the phone
 within 30 seconds (or right away when they tap ＋ or reopen the app).
 
-The example mod `exemplo/` uses every part above; copy from it.
+The example mod `exemplo/` ("My Mac") uses every part above, including `locale`; copy from it.

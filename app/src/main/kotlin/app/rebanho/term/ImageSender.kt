@@ -7,6 +7,8 @@ import android.graphics.Matrix
 import android.net.Uri
 import android.provider.OpenableColumns
 import androidx.exifinterface.media.ExifInterface
+import app.rebanho.L10n
+import app.rebanho.R
 import app.rebanho.protocol.HcApi
 import java.io.ByteArrayOutputStream
 import java.text.SimpleDateFormat
@@ -25,7 +27,7 @@ object ImageSender {
     class Prepared(val name: String, val bytes: ByteArray)
 
     fun prepare(resolver: ContentResolver, uri: Uri): Prepared {
-        val raw = resolver.openInputStream(uri)?.use { it.readBytes() } ?: error("não consegui ler a imagem")
+        val raw = resolver.openInputStream(uri)?.use { it.readBytes() } ?: error(L10n.str(R.string.core_image_read_failed))
         val mime = resolver.getType(uri) ?: ""
         val original = displayName(resolver, uri)
         val stamp = SimpleDateFormat("yyyyMMdd-HHmmss", Locale.US).format(Date())
@@ -51,7 +53,7 @@ object ImageSender {
         var sample = 1
         while (longSide / (sample * 2) >= MAX_SIDE) sample *= 2
         val decoded = BitmapFactory.decodeByteArray(raw, 0, raw.size, BitmapFactory.Options().apply { inSampleSize = sample })
-            ?: error("formato de imagem não suportado")
+            ?: error(L10n.str(R.string.core_image_unsupported))
         val scaled = scaleAndRotate(decoded, orientation)
         val keepPng = ext == "png"
         val out = ByteArrayOutputStream()

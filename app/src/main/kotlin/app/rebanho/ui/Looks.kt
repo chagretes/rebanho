@@ -2,15 +2,20 @@ package app.rebanho.ui
 
 import android.content.Context
 import android.graphics.Typeface
+import androidx.annotation.StringRes
+import androidx.compose.runtime.Composable
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.Typeface as ComposeTypeface
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import java.util.Properties
+import app.rebanho.L10n
+import app.rebanho.R
 
 /** Everything the person can change about how the app looks. Colors are "#RRGGBB" so a theme can be shared as text. */
 @Serializable
@@ -54,10 +59,13 @@ data class Backdrop(
     val blur: Int = 0,
 )
 
-/** A color theme: the terminal's 16 colors plus what the app needs on top. */
+/**
+ * A color theme: the terminal's 16 colors plus what the app needs on top.
+ * Proper names (Dracula, Nord…) are given as [fixedName]; the app's own themes give [nameRes] so they follow the language.
+ */
 class ThemeSpec(
     val id: String,
-    val name: String,
+    private val fixedName: String,
     val dark: Boolean,
     val bg: Long,
     val fg: Long,
@@ -66,34 +74,42 @@ class ThemeSpec(
     val ansi: LongArray,
     /** Exact UI colors for themes that want them (else derived from bg/fg). */
     val ui: Map<String, Long> = emptyMap(),
-)
+    @StringRes val nameRes: Int = 0,
+) {
+    /** Display name in the current language. */
+    val name: String get() = if (nameRes != 0) L10n.str(nameRes) else fixedName
+}
+
+/** Display name in the current language, read from Compose resources. */
+@Composable
+fun ThemeSpec.title(): String = if (nameRes != 0) stringResource(nameRes) else name
 
 private fun ansi(vararg c: Long) = c.also { require(it.size == 16) }
 
 val THEMES: List<ThemeSpec> = listOf(
-    ThemeSpec("rebanho", "Rebanho Noite", true, 0xFF0E1116, 0xFFE6EDF3, 0xFF7FD48B, 0xFFF0883E,
+    ThemeSpec("rebanho", "", true, 0xFF0E1116, 0xFFE6EDF3, 0xFF7FD48B, 0xFFF0883E,
         ansi(0xFF484F58, 0xFFFF7B72, 0xFF7FD48B, 0xFFD29922, 0xFF58A6FF, 0xFFBC8CFF, 0xFF39C5CF, 0xFFB1BAC4,
             0xFF6E7681, 0xFFFFA198, 0xFFA5E8AE, 0xFFE3B341, 0xFF79C0FF, 0xFFD2A8FF, 0xFF56D4DD, 0xFFF0F6FC),
         ui = mapOf("surface" to 0xFF161B22, "surface2" to 0xFF1F2630, "surface3" to 0xFF2A3340, "line" to 0xFF30363D,
-            "muted" to 0xFF8B949E, "error" to 0xFFF85149, "working" to 0xFF58A6FF, "done" to 0xFF7FD48B, "idle" to 0xFF6E7681)),
-    ThemeSpec("dia", "Rebanho Dia", false, 0xFFF6F8FA, 0xFF1F2328, 0xFF1A7F37, 0xFFBC4C00,
+            "muted" to 0xFF8B949E, "error" to 0xFFF85149, "working" to 0xFF58A6FF, "done" to 0xFF7FD48B, "idle" to 0xFF6E7681), nameRes = R.string.look_theme_night),
+    ThemeSpec("dia", "", false, 0xFFF6F8FA, 0xFF1F2328, 0xFF1A7F37, 0xFFBC4C00,
         ansi(0xFF24292F, 0xFFCF222E, 0xFF1A7F37, 0xFF9A6700, 0xFF0969DA, 0xFF8250DF, 0xFF1B7C83, 0xFF6E7781,
             0xFF57606A, 0xFFA40E26, 0xFF2DA44E, 0xFFBF8700, 0xFF218BFF, 0xFFA475F9, 0xFF3192AA, 0xFF8C959F),
-        ui = mapOf("surface" to 0xFFFFFFFF, "surface2" to 0xFFEFF2F5, "surface3" to 0xFFE2E7EC, "line" to 0xFFD0D7DE)),
-    ThemeSpec("meia-noite", "Meia-noite", true, 0xFF000000, 0xFFE6EDF3, 0xFF7FD48B, 0xFFF0883E,
+        ui = mapOf("surface" to 0xFFFFFFFF, "surface2" to 0xFFEFF2F5, "surface3" to 0xFFE2E7EC, "line" to 0xFFD0D7DE), nameRes = R.string.look_theme_day),
+    ThemeSpec("meia-noite", "", true, 0xFF000000, 0xFFE6EDF3, 0xFF7FD48B, 0xFFF0883E,
         ansi(0xFF3A3F46, 0xFFFF7B72, 0xFF7FD48B, 0xFFD29922, 0xFF58A6FF, 0xFFBC8CFF, 0xFF39C5CF, 0xFFB1BAC4,
             0xFF6E7681, 0xFFFFA198, 0xFFA5E8AE, 0xFFE3B341, 0xFF79C0FF, 0xFFD2A8FF, 0xFF56D4DD, 0xFFF0F6FC),
-        ui = mapOf("surface" to 0xFF0B0D10, "surface2" to 0xFF14171C, "surface3" to 0xFF1E232A, "line" to 0xFF22272E)),
-    ThemeSpec("pasto", "Pasto", true, 0xFF12180F, 0xFFE4EAD8, 0xFFB5D96B, 0xFFE8A04C,
+        ui = mapOf("surface" to 0xFF0B0D10, "surface2" to 0xFF14171C, "surface3" to 0xFF1E232A, "line" to 0xFF22272E), nameRes = R.string.look_theme_midnight),
+    ThemeSpec("pasto", "", true, 0xFF12180F, 0xFFE4EAD8, 0xFFB5D96B, 0xFFE8A04C,
         ansi(0xFF2A3324, 0xFFE2725B, 0xFF9BC46A, 0xFFE0B85A, 0xFF6FA8DC, 0xFFC38FD0, 0xFF6CC4A4, 0xFFC9D1BC,
-            0xFF4A5642, 0xFFF0927E, 0xFFB5D96B, 0xFFF2CC6E, 0xFF8EC0EA, 0xFFD6A9E0, 0xFF8ED8BA, 0xFFF1F5E8)),
-    ThemeSpec("algodao", "Algodão-doce", false, 0xFFFFF5FA, 0xFF3D2A3A, 0xFFE0569B, 0xFFD9772B,
+            0xFF4A5642, 0xFFF0927E, 0xFFB5D96B, 0xFFF2CC6E, 0xFF8EC0EA, 0xFFD6A9E0, 0xFF8ED8BA, 0xFFF1F5E8), nameRes = R.string.look_theme_pasture),
+    ThemeSpec("algodao", "", false, 0xFFFFF5FA, 0xFF3D2A3A, 0xFFE0569B, 0xFFD9772B,
         ansi(0xFF3D2A3A, 0xFFD7385E, 0xFF3A9A5B, 0xFFB07D10, 0xFF3F72C4, 0xFFA64DB0, 0xFF1E8C8C, 0xFF8C7A88,
             0xFF6B5768, 0xFFE85A7C, 0xFF4FB26F, 0xFFC9961E, 0xFF5A8BD8, 0xFFBD6AC6, 0xFF2FA3A3, 0xFFB2A2AF),
-        ui = mapOf("surface" to 0xFFFFFFFF, "surface2" to 0xFFFBE9F2, "surface3" to 0xFFF5DAE8, "line" to 0xFFEFCFE0)),
-    ThemeSpec("neon", "Neon", true, 0xFF1A1028, 0xFFF2E9FF, 0xFFFF4FD8, 0xFFFF9F43,
+        ui = mapOf("surface" to 0xFFFFFFFF, "surface2" to 0xFFFBE9F2, "surface3" to 0xFFF5DAE8, "line" to 0xFFEFCFE0), nameRes = R.string.look_theme_cotton_candy),
+    ThemeSpec("neon", "", true, 0xFF1A1028, 0xFFF2E9FF, 0xFFFF4FD8, 0xFFFF9F43,
         ansi(0xFF2B1D3F, 0xFFFF5C8A, 0xFF50FAC0, 0xFFFFE66D, 0xFF5CC8FF, 0xFFFF4FD8, 0xFF6DF7FF, 0xFFD9CCEF,
-            0xFF4A3766, 0xFFFF7FA5, 0xFF7DFFD4, 0xFFFFF09A, 0xFF86D8FF, 0xFFFF7EE3, 0xFF9CFBFF, 0xFFFFFFFF)),
+            0xFF4A3766, 0xFFFF7FA5, 0xFF7DFFD4, 0xFFFFF09A, 0xFF86D8FF, 0xFFFF7EE3, 0xFF9CFBFF, 0xFFFFFFFF), nameRes = R.string.look_theme_neon),
     ThemeSpec("dracula", "Dracula", true, 0xFF282A36, 0xFFF8F8F2, 0xFFBD93F9, 0xFFFFB86C,
         ansi(0xFF21222C, 0xFFFF5555, 0xFF50FA7B, 0xFFF1FA8C, 0xFFBD93F9, 0xFFFF79C6, 0xFF8BE9FD, 0xFFF8F8F2,
             0xFF6272A4, 0xFFFF6E6E, 0xFF69FF94, 0xFFFFFFA5, 0xFFD6ACFF, 0xFFFF92DF, 0xFFA4FFFF, 0xFFFFFFFF)),
@@ -119,13 +135,13 @@ val THEMES: List<ThemeSpec> = listOf(
         ansi(0xFF26233A, 0xFFEB6F92, 0xFF31748F, 0xFFF6C177, 0xFF9CCFD8, 0xFFC4A7E7, 0xFFEBBCBA, 0xFFE0DEF4,
             0xFF6E6A86, 0xFFEB6F92, 0xFF31748F, 0xFFF6C177, 0xFF9CCFD8, 0xFFC4A7E7, 0xFFEBBCBA, 0xFFE0DEF4),
         ui = mapOf("done" to 0xFF9CCFD8, "working" to 0xFFC4A7E7)),
-    ThemeSpec("solarized", "Solarized Escuro", true, 0xFF002B36, 0xFF93A1A1, 0xFF2AA198, 0xFFCB4B16,
+    ThemeSpec("solarized", "", true, 0xFF002B36, 0xFF93A1A1, 0xFF2AA198, 0xFFCB4B16,
         ansi(0xFF073642, 0xFFDC322F, 0xFF859900, 0xFFB58900, 0xFF268BD2, 0xFFD33682, 0xFF2AA198, 0xFFEEE8D5,
-            0xFF586E75, 0xFFCB4B16, 0xFF859900, 0xFFB58900, 0xFF268BD2, 0xFF6C71C4, 0xFF2AA198, 0xFFFDF6E3)),
-    ThemeSpec("solarized-claro", "Solarized Claro", false, 0xFFFDF6E3, 0xFF586E75, 0xFF268BD2, 0xFFCB4B16,
+            0xFF586E75, 0xFFCB4B16, 0xFF859900, 0xFFB58900, 0xFF268BD2, 0xFF6C71C4, 0xFF2AA198, 0xFFFDF6E3), nameRes = R.string.look_theme_solarized_dark),
+    ThemeSpec("solarized-claro", "", false, 0xFFFDF6E3, 0xFF586E75, 0xFF268BD2, 0xFFCB4B16,
         ansi(0xFF073642, 0xFFDC322F, 0xFF859900, 0xFFB58900, 0xFF268BD2, 0xFFD33682, 0xFF2AA198, 0xFF93A1A1,
             0xFF586E75, 0xFFCB4B16, 0xFF859900, 0xFFB58900, 0xFF268BD2, 0xFF6C71C4, 0xFF2AA198, 0xFF657B83),
-        ui = mapOf("surface" to 0xFFEEE8D5, "surface2" to 0xFFE6DFC8, "surface3" to 0xFFDDD5BC, "line" to 0xFFD3CBB2)),
+        ui = mapOf("surface" to 0xFFEEE8D5, "surface2" to 0xFFE6DFC8, "surface3" to 0xFFDDD5BC, "line" to 0xFFD3CBB2), nameRes = R.string.look_theme_solarized_light),
     ThemeSpec("monokai", "Monokai", true, 0xFF272822, 0xFFF8F8F2, 0xFFA6E22E, 0xFFFD971F,
         ansi(0xFF272822, 0xFFF92672, 0xFFA6E22E, 0xFFF4BF75, 0xFF66D9EF, 0xFFAE81FF, 0xFFA1EFE4, 0xFFF8F8F2,
             0xFF75715E, 0xFFF92672, 0xFFA6E22E, 0xFFF4BF75, 0xFF66D9EF, 0xFFAE81FF, 0xFFA1EFE4, 0xFFF9F8F5)),
@@ -134,9 +150,10 @@ val THEMES: List<ThemeSpec> = listOf(
 fun theme(id: String?) = THEMES.find { it.id == id } ?: THEMES[0]
 
 /** The editable UI colors, in the order the editor shows them. */
-val UI_ROLES = listOf(
-    "bg" to "Fundo", "surface" to "Painéis", "text" to "Texto", "muted" to "Texto secundário",
-    "accent" to "Destaque", "working" to "Trabalhando", "blocked" to "Esperando você", "done" to "Pronto", "error" to "Erro",
+val UI_ROLES: List<Pair<String, Int>> = listOf(
+    "bg" to R.string.look_role_bg, "surface" to R.string.look_role_surface, "text" to R.string.look_role_text,
+    "muted" to R.string.look_role_muted, "accent" to R.string.look_role_accent, "working" to R.string.look_role_working,
+    "blocked" to R.string.look_role_blocked, "done" to R.string.look_role_done, "error" to R.string.look_role_error,
 )
 
 val ACCENTS = listOf(
@@ -144,10 +161,16 @@ val ACCENTS = listOf(
     "#E3B341", "#39C5CF", "#A6E22E", "#EBBCBA", "#FF4FD8", "#FFFFFF",
 )
 
-class MonoFont(val id: String, val name: String, val asset: String?)
+/** A terminal font. Family names stay as they are; [nameRes] localizes generic ones like "System". */
+class MonoFont(val id: String, private val fixedName: String, val asset: String?, @StringRes val nameRes: Int = 0) {
+    val name: String get() = if (nameRes != 0) L10n.str(nameRes) else fixedName
+}
+
+@Composable
+fun MonoFont.title(): String = if (nameRes != 0) stringResource(nameRes) else name
 
 val FONTS = listOf(
-    MonoFont("system", "Sistema", null),
+    MonoFont("system", "", null, R.string.look_font_system),
     MonoFont("jetbrains", "JetBrains Mono", "fonts/jetbrains-mono.ttf"),
     MonoFont("fira", "Fira Code", "fonts/fira-code.ttf"),
     MonoFont("plex", "IBM Plex Mono", "fonts/ibm-plex-mono.ttf"),

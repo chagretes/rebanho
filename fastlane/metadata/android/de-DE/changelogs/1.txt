@@ -1,0 +1,1 @@
+Erste Version: Dashboard, natives Terminal, Bilder, Gamepad, mobile Mods, Themes und fünf Sprachen.

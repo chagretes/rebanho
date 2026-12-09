@@ -1,0 +1,45 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="mods_err_list">Couldn\'t list the mods</string>
+    <string name="mods_err_dir_unknown">Unknown mods folder</string>
+    <string name="mods_err_invalid_json">Invalid mod.json: %1$s</string>
+    <string name="mods_err_no_reply">The mod didn\'t answer (exit %1$d)</string>
+    <string name="mods_err_bad_reply">Invalid reply: %1$s</string>
+    <string name="mods_err_write">Couldn\'t write %1$s</string>
+    <string name="mods_blank_description">Rebanho mod</string>
+    <string name="mods_no_connection">No connection to the Mac</string>
+    <string name="mods_no_herdr">No connection to herdr</string>
+    <string name="mods_no_app_for_link">No app can open this link</string>
+    <string name="mods_copied">Copied</string>
+    <string name="mods_sent_to">Sent to %1$s</string>
+    <string name="mods_send_failed">Couldn\'t send: %1$s</string>
+    <string name="mods_back">Back</string>
+    <string name="mods_edit_this">Change this mod</string>
+    <string name="mods_refresh">Refresh</string>
+    <string name="mods_failed">Something went wrong</string>
+    <string name="mods_retry">Try again</string>
+    <string name="mods_loading">Loading %1$s…</string>
+    <string name="mods_yes">Yes</string>
+    <string name="mods_cancel">Cancel</string>
+    <string name="mods_ok">OK</string>
+    <string name="mods_looking_for_agents">Looking for agents on the Mac…</string>
+    <string name="mods_no_agents">No agent (claude, codex, gemini) on the Mac: you can create a blank mod and edit main.py.</string>
+    <string name="mods_new_title">New mod</string>
+    <string name="mods_first_time">First mod on this Mac: I\'ll create %1$s with the guide for agents and an example mod.</string>
+    <string name="mods_name">Name</string>
+    <string name="mods_folder">folder: %1$s/</string>
+    <string name="mods_what_label">What should it show or do?</string>
+    <string name="mods_preparing">Setting up the Mac…</string>
+    <string name="mods_just_prepare">Just set up and open the example</string>
+    <string name="mods_exists">There\'s already a mod in %1$s/</string>
+    <string name="mods_opening_agent">Opening %1$s on the Mac…</string>
+    <string name="mods_create_with">Create with %1$s</string>
+    <string name="mods_create_with_agent">Create with agent</string>
+    <string name="mods_creating">Creating…</string>
+    <string name="mods_blank">Blank</string>
+    <string name="mods_edit_title">Change %1$s</string>
+    <string name="mods_what_change">What should change?</string>
+    <string name="mods_edit_hint">The agent opens in a terminal on the Mac, in the %1$s/ folder; the mod updates by itself when it saves.</string>
+    <string name="mods_ask">Ask %1$s</string>
+    <string name="mods_ask_agent">Ask the agent</string>
+</resources>

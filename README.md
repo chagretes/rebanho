@@ -5,93 +5,105 @@
   </picture>
 </p>
 
-<p align="center">Cliente Android nativo para o <a href="https://github.com/herdrdev/herdr">herdr</a>: seus terminais e agentes do Mac, no celular.</p>
+<p align="center"><b>English</b> · <a href="README.pt-BR.md">Português</a></p>
+
+<p align="center">Native Android client for <a href="https://github.com/herdrdev/herdr">herdr</a>: your computer's terminals and AI coding agents, on your phone.</p>
 
 ---
 
-O Rebanho conversa direto com o herdr-core do seu computador pelo SSH (`hc connect`) e mostra
-spaces, terminais e agentes num painel pensado para telas altas como a do Galaxy Note 8. Os
-terminais rodam num emulador nativo, com atalhos para o que mais se usa com agentes.
+Rebanho ("flock" in Portuguese) talks straight to herdr-core on your computer over SSH
+(`hc connect`) and shows spaces, terminals and agents in a dashboard made for tall screens. The
+terminals run in a native emulator, with shortcuts for what you use most with agents.
 
-## O que ele faz
+## What it does
 
-- **Painel com spaces e agentes** lado a lado com o terminal (divisória ajustável), com o estado
-  de cada agente: trabalhando, pedindo permissão, terminado.
-- **Terminal nativo** com barra de atalhos: Ctrl, Alt, Esc, Tab, setas, e as respostas
-  comuns de permissão dos agentes (sim, sempre, não) quando eles pedem.
-- **Mandar imagens** da galeria ou da câmera para o terminal.
-- **Links e imagens:** tocar num link abre o navegador; tocar no caminho de uma imagem
-  (`~/Desktop/tela.png`, `./out/grafico.png`) abre a imagem do Mac em tela cheia, com zoom e
-  compartilhamento.
-- **Controle (gamepad):** A Enter · B Esc · X Tab · Y ⇧Tab · direcional/analógico setas ·
-  L1/R1 terminal anterior/próximo · L2/R2 rolar · L3 Ctrl+C · R3 voltar ao fim ·
-  Start atalhos · Select painel.
-- **Mods do celular:** telas que você (ou um agente) escreve em qualquer linguagem e que rodam no
-  Mac. Veja abaixo.
-- **Aparência** (ícone de paleta no painel): 17 temas (Dracula, Nord, Tokyo Night, Catppuccin,
-  Gruvbox, Solarized…), cor de destaque livre, fundo de cor, degradê, aurora, padrão (inclusive
-  ovelhinhas) ou foto com desfoque, painéis translúcidos, fonte e cores do terminal, cursor,
-  arredondamento, tamanho da interface e do texto, e cores avulsas de cada estado. Tudo muda ao
-  vivo, tem um botão "surpreenda-me", e o tema vira um código para mandar a outra pessoa.
+- **Dashboard with spaces and agents** side by side with the terminal (adjustable divider), with
+  each agent's state: working, asking for permission, done.
+- **Native terminal** with a shortcut bar: Ctrl, Alt, Esc, Tab, arrows, and the usual permission
+  answers (yes, always, no) when an agent asks.
+- **Send images** from the gallery or camera into a terminal.
+- **Links and images:** tapping a link opens the browser; tapping an image path
+  (`~/Desktop/screen.png`, `./out/chart.png`) opens the image from your computer full screen, with
+  zoom and sharing.
+- **Gamepad:** A Enter · B Esc · X Tab · Y ⇧Tab · d-pad/stick arrows · L1/R1 previous/next
+  terminal · L2/R2 scroll · L3 Ctrl+C · R3 back to bottom · Start shortcuts · Select dashboard.
+- **Mobile mods:** screens that you (or an agent) write in any language and that run on your
+  computer. See below.
+- **Appearance** (palette icon on the dashboard): 17 themes (Dracula, Nord, Tokyo Night,
+  Catppuccin, Gruvbox, Solarized…), any accent color, solid, gradient, aurora, pattern (sheep
+  included) or photo backgrounds with blur, translucent panels, terminal font and colors, cursor,
+  roundness, interface and text size, and per-state colors. Everything changes live, there's a
+  "surprise me" button, and a theme becomes a short code you can send to someone.
+- **Languages:** English, Portuguese, Spanish, French and German.
 
-## Primeiro uso
+## Getting started
 
-1. No Mac: instale o [herdr](https://github.com/herdrdev/herdr) (o comando `hc` precisa
-   existir) e ligue o **Login Remoto** em Ajustes do Sistema › Geral › Compartilhamento.
-2. No app: informe o host (IP, `nome.local` ou endereço do Tailscale), a porta e o usuário.
-3. O app gera uma chave SSH só dele. Cole a linha mostrada no fim de `~/.ssh/authorized_keys`
-   no Mac (o botão Copiar/Compartilhar ajuda).
-4. Na primeira conexão, confirme a impressão digital da chave do Mac. Se ela mudar depois, o
-   app avisa antes de conectar.
+1. On your computer: install [herdr](https://github.com/herdrdev/herdr) (the `hc` command must
+   exist) and enable SSH (on macOS: **Remote Login** in System Settings › General › Sharing).
+2. In the app: enter the host (IP, `name.local` or a Tailscale address), port and user.
+3. The app creates its own SSH key. Append the line it shows to `~/.ssh/authorized_keys` on your
+   computer (the Copy/Share button helps).
+4. On the first connection, confirm the computer's key fingerprint. If it changes later, the app
+   warns you before connecting.
 
-A chave privada fica no armazenamento do app, fora de backups. O app não fala com nenhum servidor
-além do seu computador.
+The private key stays in the app's storage, out of backups. The app talks to no server other than
+your own computer: no accounts, no analytics, no ads.
 
-## Mods do celular
+## Mobile mods
 
-Cada mod é uma pasta em `~/.config/herdr-app/mobile/<nome>/` com um `mod.json` e um programa. O
-app roda o programa pelo SSH, manda o pedido em JSON no stdin, e o programa responde a tela
-inteira em JSON: seções, cartões, badges, abas e botões. O app desenha tudo com os próprios
-componentes. Não há HTML nem código de interface.
+Each mod is a folder in `~/.config/herdr-app/mobile/<name>/` with a `mod.json` and a program. The
+app runs the program over SSH, sends a JSON request on stdin (including the phone's language), and
+the program answers with the whole screen as JSON: sections, cards, badges, tabs and buttons. The
+app draws everything with its own components. There is no HTML and no UI code.
 
-- **＋ Novo mod** no painel: na primeira vez, o app prepara a pasta no Mac com o guia
-  (`AGENTS.md`) e um mod de exemplo. Depois, descreva o que quer e escolha **Criar com agente**: o
-  app abre `claude`, `codex` ou `gemini` (o que estiver instalado) num terminal na pasta dos mods,
-  com a tarefa escrita. Você acompanha pelo celular, e o mod aparece quando fica pronto.
-- **✎** dentro de um mod pede uma mudança do mesmo jeito.
-- O formato completo está em [`app/src/main/assets/modkit/AGENTS.md`](app/src/main/assets/modkit/AGENTS.md);
-  o exemplo em [`modkit/exemplo/`](app/src/main/assets/modkit/exemplo/) usa todas as partes.
+- **＋ New mod** on the dashboard: the first time, the app sets up the folder on your computer with
+  the guide (`AGENTS.md`) and an example mod. Then describe what you want and pick **Create with
+  agent**: the app opens `claude`, `codex` or `gemini` (whichever is installed) in a terminal in
+  the mods folder, with the task written out. You follow along on the phone, and the mod shows up
+  when it's ready.
+- **✎** inside a mod asks for a change the same way.
+- The full format is in [`app/src/main/assets/modkit/AGENTS.md`](app/src/main/assets/modkit/AGENTS.md);
+  the example in [`app/src/main/assets/modkit/`](app/src/main/assets/modkit/) uses every part.
 
-Os mods do celular são independentes dos mods do herdr desktop. Um mod pode existir só no
-celular, ou reaproveitar um script de um mod do desktop.
+Mobile mods are independent from the herdr desktop mods. A mod can exist only on the phone, or
+reuse a script from a desktop mod.
 
-## Compilar
+## Translations
 
-Requisitos: JDK 17 e o Android SDK (`local.properties` com `sdk.dir`, ou `ANDROID_HOME`).
+Strings live in `app/src/main/res/values*/strings_*.xml` (`values/` is English). To add a
+language, copy the files from `values/` to `values-<code>/` and translate them, then add the code
+to `L10n.LANGUAGES`, `res/xml/locales_config.xml` and `resourceConfigurations` in
+`app/build.gradle.kts`. The store listing is in `fastlane/metadata/android/<locale>/`.
+
+## Building
+
+Requirements: JDK 17 and the Android SDK (`local.properties` with `sdk.dir`, or `ANDROID_HOME`).
 
 ```sh
 ./gradlew :app:assembleDebug          # app/build/outputs/apk/debug/app-debug.apk
-./gradlew :protocol:test -PnoHc       # testes que não precisam de um herdr local
-./gradlew :protocol:test              # inclui integração com o hc deste computador
+./gradlew :app:assembleRelease        # unsigned; F-Droid builds from source and signs it
+./gradlew :protocol:test -PnoHc       # tests that don't need a local herdr
+./gradlew :protocol:test              # includes integration with this computer's hc
 ```
 
-Android 9 (API 28) ou mais novo.
+Android 9 (API 28) or newer.
 
-## Estrutura
+## Layout
 
-| Módulo | O quê |
+| Module | What |
 |---|---|
-| `protocol/` | JSON-RPC do herdr-core, SSH (JSch), modelos, detecção de links e imagens. Kotlin puro, testável na JVM. |
-| `terminal/` | Emulador de terminal do [Termux](https://github.com/termux/termux-app) (Apache 2.0), com pequenas mudanças. |
-| `app/` | Interface em Jetpack Compose: painel, terminal, visualizador de imagens, mods, controle. |
-| `art/` | Ícone e logo, desenhados por `art/brand.py`, que também gera o ícone do Android. |
+| `protocol/` | herdr-core JSON-RPC, SSH (JSch), models, link and image detection. Pure Kotlin, testable on the JVM. |
+| `terminal/` | Terminal emulator from [Termux](https://github.com/termux/termux-app) (Apache 2.0), with small changes. |
+| `app/` | Jetpack Compose UI: dashboard, terminal, image viewer, mods, gamepad, appearance. |
+| `art/` | Icon and logo, drawn by `art/brand.py`, which also generates the Android icon. |
+| `fastlane/` | Store listing (F-Droid) in every language. |
 
-## Licença
+## License
 
-[Apache 2.0](LICENSE). O emulador em `terminal/` vem do Termux, também Apache 2.0; veja
+[Apache 2.0](LICENSE). The emulator in `terminal/` comes from Termux, also Apache 2.0; see
 [`terminal/NOTICE.md`](terminal/NOTICE.md).
 
-As fontes do terminal em `app/src/main/assets/fonts/` (JetBrains Mono, Fira Code, IBM Plex Mono,
-Source Code Pro, Space Mono, Victor Mono, Martian Mono) estão sob a
-[SIL Open Font License 1.1](https://openfontlicense.org); a licença de cada uma está ao lado do
-arquivo (`*.OFL.txt`).
+The terminal fonts in `app/src/main/assets/fonts/` (JetBrains Mono, Fira Code, IBM Plex Mono,
+Source Code Pro, Space Mono, Victor Mono, Martian Mono) are under the
+[SIL Open Font License 1.1](https://openfontlicense.org); each one's license sits next to the file
+(`*.OFL.txt`).

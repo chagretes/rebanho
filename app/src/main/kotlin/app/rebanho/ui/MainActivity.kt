@@ -1,5 +1,7 @@
 package app.rebanho.ui
 
+import app.rebanho.L10n
+
 import android.Manifest
 import android.content.Intent
 import android.hardware.input.InputManager
@@ -44,12 +46,14 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.FileProvider
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
+import app.rebanho.R
 import app.rebanho.RebanhoApp
 import app.rebanho.data.LinkState
 import app.rebanho.protocol.Terminal
@@ -85,8 +89,20 @@ class MainActivity : ComponentActivity() {
     private val handle = TerminalHandle()
     private val stick = StickReader(onAction = { onPad(it) }, onScroll = { handle.sink?.scroll(it) })
 
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        outState.putBoolean("showSetup", showSetup)
+        outState.putBoolean("showAppearance", showAppearance)
+    }
+
+    override fun attachBaseContext(newBase: android.content.Context) {
+        super.attachBaseContext(L10n.wrap(newBase))
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        // Survive recreate() after a language change, which happens on the settings screen.
+        savedInstanceState?.let { showSetup = it.getBoolean("showSetup"); showAppearance = it.getBoolean("showAppearance") }
         WindowCompat.setDecorFitsSystemWindows(window, false)
         fullScreen = app.settings.immersive
         showSpaces = app.settings.showSpaces
@@ -121,7 +137,7 @@ class MainActivity : ComponentActivity() {
                 val uri = intent.getParcelableExtra<Uri>(Intent.EXTRA_STREAM)
                 if (uri != null) {
                     pendingImage = uri
-                    if (selected == null) Toast.makeText(this, "Escolha o terminal que vai receber a imagem", Toast.LENGTH_LONG).show()
+                    if (selected == null) Toast.makeText(this, getString(R.string.main_pick_terminal_for_image), Toast.LENGTH_LONG).show()
                     else showDashboardNarrow = false
                 }
             } else {
@@ -363,7 +379,7 @@ class MainActivity : ComponentActivity() {
                     } else if (current == null) {
                         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                             Text(
-                                if (selected == null) "Escolha um terminal" else "Terminal não está mais vivo",
+                                stringResource(if (selected == null) R.string.main_choose_terminal else R.string.main_terminal_gone),
                                 color = Palette.muted,
                             )
                         }
@@ -450,21 +466,21 @@ class MainActivity : ComponentActivity() {
 private fun PadHelp(onClose: () -> Unit) {
     AlertDialog(
         onDismissRequest = onClose,
-        title = { Text("Controle conectado") },
+        title = { Text(stringResource(R.string.main_pad_title)) },
         text = {
             Column {
                 listOf(
                     "A" to "Enter",
                     "B" to "Esc",
                     "X" to "Tab",
-                    "Y" to "⇧Tab (modo do Claude)",
-                    "D-pad / analógico esq." to "setas",
-                    "Analógico dir. · L2 / R2" to "rolar",
-                    "L1 / R1" to "terminal anterior / próximo",
+                    "Y" to stringResource(R.string.main_pad_shift_tab),
+                    stringResource(R.string.main_pad_dpad) to stringResource(R.string.main_pad_arrows),
+                    stringResource(R.string.main_pad_right_stick) to stringResource(R.string.main_pad_scroll),
+                    "L1 / R1" to stringResource(R.string.main_pad_prev_next),
                     "L3" to "Ctrl+C",
-                    "R3" to "voltar ao fim",
-                    "Start" to "paleta de atalhos",
-                    "Select" to "painel ⇄ terminal",
+                    "R3" to stringResource(R.string.main_pad_bottom),
+                    "Start" to stringResource(R.string.main_pad_palette),
+                    "Select" to stringResource(R.string.main_pad_select),
                 ).forEach { (b, what) ->
                     Row(Modifier.padding(vertical = 3.dp)) {
                         Text(b, fontFamily = Mono, color = Palette.accent, modifier = Modifier.width(170.dp), fontSize = 13.sp)
@@ -472,9 +488,9 @@ private fun PadHelp(onClose: () -> Unit) {
                     }
                 }
                 Spacer(Modifier.height(6.dp))
-                Text("Qualquer botão fecha este aviso.", color = Palette.muted, fontSize = 12.sp, modifier = Modifier.clip(rounded(4)))
+                Text(stringResource(R.string.main_pad_any_button), color = Palette.muted, fontSize = 12.sp, modifier = Modifier.clip(rounded(4)))
             }
         },
-        confirmButton = { TextButton(onClick = onClose) { Text("Entendi") } },
+        confirmButton = { TextButton(onClick = onClose) { Text(stringResource(R.string.main_got_it)) } },
     )
 }

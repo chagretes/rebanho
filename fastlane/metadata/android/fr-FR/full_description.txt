@@ -1,0 +1,13 @@
+<p>Rebanho est un client Android natif pour <a href="https://github.com/herdrdev/herdr">herdr</a>, l'espace de terminaux pour agents IA. Il parle directement à herdr sur votre ordinateur via SSH et met vos spaces, terminaux et agents dans votre poche.</p>
+<ul>
+<li><b>Tableau de bord</b> avec spaces et agents à côté du terminal, et l'état de chaque agent : au travail, demande une autorisation, terminé.</li>
+<li><b>Terminal natif</b> avec barre de raccourcis (Ctrl, Alt, Échap, Tab, flèches) et réponses en un geste quand un agent demande une autorisation.</li>
+<li><b>Envoyer des images</b> depuis la galerie ou l'appareil photo vers un terminal ; touchez le chemin d'une image pour l'afficher en plein écran.</li>
+<li><b>Manette</b>, écrans allongés, Samsung DeX et fenêtres redimensionnables.</li>
+<li><b>Mods mobiles :</b> de petits écrans que vous (ou un agent) écrivez dans n'importe quel langage, exécutés sur votre ordinateur et dessinés par l'appli en cartes, badges, onglets et boutons.</li>
+<li><b>Apparence :</b> 17 thèmes, n'importe quelle couleur d'accent, fonds dégradé, aurore, motif ou photo, polices et couleurs du terminal, curseur, arrondis et échelle. Partagez un thème sous forme de code court.</li>
+<li>Notifications quand un agent a besoin de vous, avec option pour garder la connexion en arrière-plan.</li>
+</ul>
+<p><b>Prérequis :</b> un ordinateur avec herdr (la commande <tt>hc</tt>) et SSH activé. L'appli crée sa propre clé SSH ; vous ajoutez une ligne à <tt>~/.ssh/authorized_keys</tt>.</p>
+<p><b>Confidentialité :</b> l'appli ne parle à aucun serveur autre que votre ordinateur. Pas de compte, pas de statistiques, pas de publicité.</p>
+<p>Disponible en français, anglais, portugais, espagnol et allemand.</p>

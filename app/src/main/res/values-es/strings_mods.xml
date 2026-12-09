@@ -1,0 +1,45 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="mods_err_list">No se pudieron listar los mods</string>
+    <string name="mods_err_dir_unknown">Carpeta de mods desconocida</string>
+    <string name="mods_err_invalid_json">mod.json no válido: %1$s</string>
+    <string name="mods_err_no_reply">El mod no respondió (salida %1$d)</string>
+    <string name="mods_err_bad_reply">Respuesta no válida: %1$s</string>
+    <string name="mods_err_write">No se pudo escribir %1$s</string>
+    <string name="mods_blank_description">Mod de Rebanho</string>
+    <string name="mods_no_connection">Sin conexión con el Mac</string>
+    <string name="mods_no_herdr">Sin conexión con herdr</string>
+    <string name="mods_no_app_for_link">Ninguna app puede abrir este enlace</string>
+    <string name="mods_copied">Copiado</string>
+    <string name="mods_sent_to">Enviado a %1$s</string>
+    <string name="mods_send_failed">No se pudo enviar: %1$s</string>
+    <string name="mods_back">Atrás</string>
+    <string name="mods_edit_this">Cambiar este mod</string>
+    <string name="mods_refresh">Actualizar</string>
+    <string name="mods_failed">Algo salió mal</string>
+    <string name="mods_retry">Reintentar</string>
+    <string name="mods_loading">Cargando %1$s…</string>
+    <string name="mods_yes">Sí</string>
+    <string name="mods_cancel">Cancelar</string>
+    <string name="mods_ok">OK</string>
+    <string name="mods_looking_for_agents">Buscando agentes en el Mac…</string>
+    <string name="mods_no_agents">Ningún agente (claude, codex, gemini) en el Mac: puedes crear uno en blanco y editar main.py.</string>
+    <string name="mods_new_title">Nuevo mod</string>
+    <string name="mods_first_time">Primer mod en este Mac: crearé %1$s con la guía para agentes y un mod de ejemplo.</string>
+    <string name="mods_name">Nombre</string>
+    <string name="mods_folder">carpeta: %1$s/</string>
+    <string name="mods_what_label">¿Qué debe mostrar o hacer?</string>
+    <string name="mods_preparing">Preparando el Mac…</string>
+    <string name="mods_just_prepare">Solo preparar y abrir el ejemplo</string>
+    <string name="mods_exists">Ya existe un mod en %1$s/</string>
+    <string name="mods_opening_agent">Abriendo %1$s en el Mac…</string>
+    <string name="mods_create_with">Crear con %1$s</string>
+    <string name="mods_create_with_agent">Crear con agente</string>
+    <string name="mods_creating">Creando…</string>
+    <string name="mods_blank">En blanco</string>
+    <string name="mods_edit_title">Cambiar %1$s</string>
+    <string name="mods_what_change">¿Qué cambiar?</string>
+    <string name="mods_edit_hint">El agente se abre en una terminal del Mac, en la carpeta %1$s/; el mod se actualiza solo cuando guarde.</string>
+    <string name="mods_ask">Pedir a %1$s</string>
+    <string name="mods_ask_agent">Pedir al agente</string>
+</resources>

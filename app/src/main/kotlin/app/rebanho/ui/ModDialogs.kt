@@ -25,8 +25,11 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import app.rebanho.L10n
+import app.rebanho.R
 import app.rebanho.data.Connection
 import app.rebanho.mods.ModKit
 import app.rebanho.mods.ModListing
@@ -50,10 +53,10 @@ private fun AgentChips(agents: List<String>?, picked: String?, onPick: (String) 
     when {
         agents == null -> Row(verticalAlignment = Alignment.CenterVertically) {
             CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp, color = Palette.accent)
-            Text("  procurando agentes no Mac…", color = Palette.muted, fontSize = 13.sp)
+            Text("  " + stringResource(R.string.mods_looking_for_agents), color = Palette.muted, fontSize = 13.sp)
         }
         agents.isEmpty() -> Text(
-            "Nenhum agente (claude, codex, gemini) no Mac: dá para criar em branco e editar o main.py.",
+            stringResource(R.string.mods_no_agents),
             color = Palette.muted, fontSize = 13.sp,
         )
         else -> Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -96,7 +99,7 @@ fun NewModDialog(
     fun go(block: suspend (ssh: app.rebanho.ssh.SshLink, dir: String) -> Unit, label: String) {
         val ssh = connection?.ssh
         val dir = listing?.dir
-        if (ssh == null || dir == null) { error = "Sem conexão com o Mac"; return }
+        if (ssh == null || dir == null) { error = L10n.str(R.string.mods_no_connection); return }
         working = label
         error = null
         scope.launch {
@@ -117,17 +120,17 @@ fun NewModDialog(
     val slug = ModKit.slug(name)
     AlertDialog(
         onDismissRequest = { if (working == null) onDismiss() },
-        title = { Text("Novo mod") },
+        title = { Text(stringResource(R.string.mods_new_title)) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 if (firstTime && listing != null) Text(
-                    "Primeiro mod neste Mac: vou criar ${listing.dir.replace(Regex("^/Users/[^/]+"), "~")} com o guia para agentes e um mod de exemplo.",
+                    stringResource(R.string.mods_first_time, listing.dir.replace(Regex("^/Users/[^/]+"), "~")),
                     color = Palette.muted, fontSize = 13.sp,
                 )
-                OutlinedTextField(name, { name = it }, label = { Text("Nome") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-                if (name.isNotBlank()) Text("pasta: $slug/", color = Palette.idle, fontSize = 12.sp)
+                OutlinedTextField(name, { name = it }, label = { Text(stringResource(R.string.mods_name)) }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                if (name.isNotBlank()) Text(stringResource(R.string.mods_folder, slug), color = Palette.idle, fontSize = 12.sp)
                 OutlinedTextField(
-                    what, { what = it }, label = { Text("O que ele deve mostrar ou fazer?") },
+                    what, { what = it }, label = { Text(stringResource(R.string.mods_what_label)) },
                     minLines = 3, maxLines = 6, modifier = Modifier.fillMaxWidth(),
                 )
                 AgentChips(agents, picked) { picked = it }
@@ -139,9 +142,9 @@ fun NewModDialog(
                 }
                 error?.let { Text(it, color = Palette.error, fontSize = 13.sp) }
                 if (firstTime) TextButton(
-                    onClick = { go({ _, _ -> onDismiss(); onOpenMod("exemplo") }, "Preparando o Mac…") },
+                    onClick = { go({ _, _ -> onDismiss(); onOpenMod("exemplo") }, L10n.str(R.string.mods_preparing)) },
                     enabled = working == null,
-                ) { Text("Só preparar e abrir o exemplo", color = Palette.accent) }
+                ) { Text(stringResource(R.string.mods_just_prepare), color = Palette.accent) }
             }
         },
         confirmButton = {
@@ -150,14 +153,14 @@ fun NewModDialog(
                 enabled = working == null && name.isNotBlank() && what.isNotBlank() && agent != null,
                 onClick = {
                     go({ ssh, dir ->
-                        if (withContext(Dispatchers.IO) { ModKit.exists(ssh, dir, slug) }) throw java.io.IOException("Já existe um mod em $slug/")
-                        val api = connection?.api ?: throw java.io.IOException("Sem conexão com o herdr")
+                        if (withContext(Dispatchers.IO) { ModKit.exists(ssh, dir, slug) }) throw java.io.IOException(L10n.str(R.string.mods_exists, slug))
+                        val api = connection?.api ?: throw java.io.IOException(L10n.str(R.string.mods_no_herdr))
                         val address = ModKit.launch(api, dir, agent!!, ModKit.createTask(slug, name.trim(), what.trim()), "mod-$slug".take(32))
                         onDismiss()
                         onOpenTerminal(address)
-                    }, "Abrindo $agent no Mac…")
+                    }, L10n.str(R.string.mods_opening_agent, agent!!))
                 },
-            ) { Text(if (agent != null) "Criar com $agent" else "Criar com agente") }
+            ) { Text(if (agent != null) stringResource(R.string.mods_create_with, agent) else stringResource(R.string.mods_create_with_agent)) }
         },
         dismissButton = {
             Row {
@@ -166,15 +169,15 @@ fun NewModDialog(
                     onClick = {
                         go({ ssh, dir ->
                             withContext(Dispatchers.IO) {
-                                if (ModKit.exists(ssh, dir, slug)) throw java.io.IOException("Já existe um mod em $slug/")
+                                if (ModKit.exists(ssh, dir, slug)) throw java.io.IOException(L10n.str(R.string.mods_exists, slug))
                                 ModKit.createBlank(ssh, context, dir, slug, name.trim(), what.trim())
                             }
                             onDismiss()
                             onOpenMod(slug)
-                        }, "Criando…")
+                        }, L10n.str(R.string.mods_creating))
                     },
-                ) { Text("Em branco") }
-                TextButton(onClick = onDismiss, enabled = working == null) { Text("Cancelar") }
+                ) { Text(stringResource(R.string.mods_blank)) }
+                TextButton(onClick = onDismiss, enabled = working == null) { Text(stringResource(R.string.mods_cancel)) }
             }
         },
     )
@@ -200,15 +203,15 @@ fun EditModDialog(
 
     AlertDialog(
         onDismissRequest = { if (!working) onDismiss() },
-        title = { Text("Mudar $title") },
+        title = { Text(stringResource(R.string.mods_edit_title, title)) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 OutlinedTextField(
-                    what, { what = it }, label = { Text("O que mudar?") },
+                    what, { what = it }, label = { Text(stringResource(R.string.mods_what_change)) },
                     minLines = 3, maxLines = 6, modifier = Modifier.fillMaxWidth(),
                 )
                 AgentChips(agents, picked) { picked = it }
-                Text("O agente abre num terminal no Mac, na pasta $slug/; o mod se atualiza sozinho quando ele salvar.", color = Palette.muted, fontSize = 13.sp)
+                Text(stringResource(R.string.mods_edit_hint, slug), color = Palette.muted, fontSize = 13.sp)
                 error?.let { Text(it, color = Palette.error, fontSize = 13.sp) }
             }
         },
@@ -217,7 +220,7 @@ fun EditModDialog(
             TextButton(
                 enabled = !working && what.isNotBlank() && agent != null && listing != null,
                 onClick = {
-                    val api = connection?.api ?: run { error = "Sem conexão com o herdr"; return@TextButton }
+                    val api = connection?.api ?: run { error = L10n.str(R.string.mods_no_herdr); return@TextButton }
                     working = true
                     scope.launch {
                         try {
@@ -231,8 +234,8 @@ fun EditModDialog(
                         }
                     }
                 },
-            ) { Text(if (agent != null) "Pedir ao $agent" else "Pedir ao agente") }
+            ) { Text(if (agent != null) stringResource(R.string.mods_ask, agent) else stringResource(R.string.mods_ask_agent)) }
         },
-        dismissButton = { TextButton(onClick = onDismiss, enabled = !working) { Text("Cancelar") } },
+        dismissButton = { TextButton(onClick = onDismiss, enabled = !working) { Text(stringResource(R.string.mods_cancel)) } },
     )
 }

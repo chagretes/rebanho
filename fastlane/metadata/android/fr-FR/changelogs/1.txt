@@ -1,0 +1,1 @@
+Première version : tableau de bord, terminal natif, images, manette, mods mobiles, thèmes et cinq langues.

@@ -1,5 +1,6 @@
 package app.rebanho.ui
 
+import app.rebanho.data.describeSshMessage
 import android.content.ActivityNotFoundException
 import android.content.ClipData
 import android.content.ClipboardManager
@@ -50,10 +51,13 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import app.rebanho.L10n
+import app.rebanho.R
 import app.rebanho.data.Connection
 import app.rebanho.mods.ModHost
 import app.rebanho.mods.ModInfo
@@ -104,7 +108,7 @@ fun ModScreen(
     lateinit var perform: (JsonObject) -> Unit
 
     fun call(action: JsonObject?, label: String? = null) {
-        val ssh = currentConnection?.ssh ?: run { error = "Sem conexão com o Mac"; return }
+        val ssh = currentConnection?.ssh ?: run { error = L10n.str(R.string.mods_no_connection); return }
         if (loading) return
         loading = true
         busy = label
@@ -125,8 +129,8 @@ fun ModScreen(
                 reply.str("toast")?.let { Toast.makeText(context, it, Toast.LENGTH_SHORT).show() }
                 reply.obj("then")?.let { perform(it) }
             } catch (e: Exception) {
-                if (view == null || action != null) error = e.message ?: e.javaClass.simpleName
-                else Toast.makeText(context, "${mod.title}: ${e.message}", Toast.LENGTH_LONG).show()
+                if (view == null || action != null) error = e.message?.let(::describeSshMessage) ?: e.javaClass.simpleName
+                else Toast.makeText(context, "${mod.title}: ${e.message?.let(::describeSshMessage)}", Toast.LENGTH_LONG).show()
             } finally {
                 loading = false
                 busy = null
@@ -139,11 +143,11 @@ fun ModScreen(
             a.str("open") != null -> try {
                 context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(a.str("open"))).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
             } catch (_: ActivityNotFoundException) {
-                Toast.makeText(context, "Nenhum app abre este link", Toast.LENGTH_SHORT).show()
+                Toast.makeText(context, L10n.str(R.string.mods_no_app_for_link), Toast.LENGTH_SHORT).show()
             }
             a.str("copy") != null -> {
                 context.getSystemService(ClipboardManager::class.java).setPrimaryClip(ClipData.newPlainText(mod.title, a.str("copy")))
-                Toast.makeText(context, "Copiado", Toast.LENGTH_SHORT).show()
+                Toast.makeText(context, L10n.str(R.string.mods_copied), Toast.LENGTH_SHORT).show()
             }
             a.str("image") != null -> viewing = a.str("image")
             a.str("terminal") != null -> onOpenTerminal(a.str("terminal")!!)
@@ -154,8 +158,8 @@ fun ModScreen(
                 val text = send.str("text") ?: ""
                 if (api != null && to != null) scope.launch {
                     runCatching { withContext(Dispatchers.IO) { api.send(to, text) } }
-                        .onSuccess { Toast.makeText(context, "Enviado para $to", Toast.LENGTH_SHORT).show() }
-                        .onFailure { Toast.makeText(context, "Não deu para enviar: ${it.message}", Toast.LENGTH_LONG).show() }
+                        .onSuccess { Toast.makeText(context, L10n.str(R.string.mods_sent_to, to), Toast.LENGTH_SHORT).show() }
+                        .onFailure { Toast.makeText(context, L10n.str(R.string.mods_send_failed, it.message?.let(::describeSshMessage) ?: ""), Toast.LENGTH_LONG).show() }
                 }
             }
             a.str("tab") != null -> { tab = a.str("tab"); call(null) }
@@ -192,7 +196,7 @@ fun ModScreen(
             Modifier.fillMaxWidth().background(Palette.surface).padding(horizontal = 4.dp, vertical = 6.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            if (onBack != null) IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Voltar", tint = Palette.text) }
+            if (onBack != null) IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.mods_back), tint = Palette.text) }
             else Spacer(Modifier.width(12.dp))
             Text(mod.icon, fontSize = 22.sp, modifier = Modifier.padding(end = 10.dp))
             Column(Modifier.weight(1f)) {
@@ -200,10 +204,10 @@ fun ModScreen(
                 val sub = view?.str("subtitle") ?: mod.description
                 if (sub.isNotBlank()) Text(sub, color = Palette.muted, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
-            if (onEdit != null) IconButton(onClick = onEdit) { Icon(Icons.Filled.Edit, "Mudar este mod", tint = Palette.muted) }
+            if (onEdit != null) IconButton(onClick = onEdit) { Icon(Icons.Filled.Edit, stringResource(R.string.mods_edit_this), tint = Palette.muted) }
             Box(Modifier.size(48.dp), contentAlignment = Alignment.Center) {
                 if (loading) CircularProgressIndicator(Modifier.size(22.dp), color = Palette.accent, strokeWidth = 2.dp)
-                else IconButton(onClick = { call(buildJsonObject { put("name", "refresh") }) }) { Icon(Icons.Filled.Refresh, "Atualizar", tint = Palette.text) }
+                else IconButton(onClick = { call(buildJsonObject { put("name", "refresh") }) }) { Icon(Icons.Filled.Refresh, stringResource(R.string.mods_refresh), tint = Palette.text) }
             }
         }
         if (busy != null && busy != "…") {
@@ -242,12 +246,12 @@ fun ModScreen(
         val err = error ?: view?.str("error")
         when {
             err != null -> Column(Modifier.fillMaxWidth().padding(20.dp)) {
-                Text("Não deu certo", color = Palette.error, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
+                Text(stringResource(R.string.mods_failed), color = Palette.error, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
                 Text(err, color = Palette.muted, fontSize = 14.sp, modifier = Modifier.padding(vertical = 8.dp))
-                TextButton(onClick = { error = null; call(null) }) { Text("Tentar de novo", color = Palette.accent) }
+                TextButton(onClick = { error = null; call(null) }) { Text(stringResource(R.string.mods_retry), color = Palette.accent) }
             }
             view == null -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                Text("Carregando ${mod.title}…", color = Palette.muted)
+                Text(stringResource(R.string.mods_loading, mod.title), color = Palette.muted)
             }
         }
 
@@ -282,9 +286,9 @@ fun ModScreen(
                 TextButton(onClick = {
                     confirming = null
                     call(buildJsonObject { put("name", a.str("run")); put("args", a.obj("args") ?: JsonObject(emptyMap())) }, a.str("busy") ?: "…")
-                }) { Text("Sim") }
+                }) { Text(stringResource(R.string.mods_yes)) }
             },
-            dismissButton = { TextButton(onClick = { confirming = null }) { Text("Cancelar") } },
+            dismissButton = { TextButton(onClick = { confirming = null }) { Text(stringResource(R.string.mods_cancel)) } },
         )
     }
 
@@ -308,16 +312,16 @@ fun ModScreen(
                         put("args", a.obj("args") ?: JsonObject(emptyMap()))
                         put("text", text)
                     }, a.str("busy") ?: "…")
-                }) { Text("OK") }
+                }) { Text(stringResource(R.string.mods_ok)) }
             },
-            dismissButton = { TextButton(onClick = { asking = null }) { Text("Cancelar") } },
+            dismissButton = { TextButton(onClick = { asking = null }) { Text(stringResource(R.string.mods_cancel)) } },
         )
     }
 
     viewing?.let { path ->
         ImageViewer(
             path = path,
-            load = { currentConnection?.ssh?.readFile(path) ?: throw java.io.IOException("sem conexão com o Mac") },
+            load = { currentConnection?.ssh?.readFile(path) ?: throw java.io.IOException(L10n.str(R.string.mods_no_connection)) },
             onClose = { viewing = null },
         )
     }

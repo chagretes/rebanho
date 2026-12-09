@@ -53,10 +53,13 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import app.rebanho.R
 import app.rebanho.data.FleetUi
 import app.rebanho.data.LinkState
 import app.rebanho.protocol.Terminal
@@ -150,16 +153,16 @@ fun DashboardScreen(
                     LinkLine(link)
                 }
             }
-            if (gamepadConnected) IconButton(onClick = onShowPadHelp) { Icon(Icons.Default.SportsEsports, "controle", tint = Palette.accent) }
-            IconButton(onClick = onAppearance) { Icon(Icons.Default.Palette, "aparência", tint = Palette.muted) }
-            IconButton(onClick = onSettings) { Icon(Icons.Default.Settings, "configurações", tint = Palette.muted) }
+            if (gamepadConnected) IconButton(onClick = onShowPadHelp) { Icon(Icons.Default.SportsEsports, stringResource(R.string.main_cd_controller), tint = Palette.accent) }
+            IconButton(onClick = onAppearance) { Icon(Icons.Default.Palette, stringResource(R.string.main_cd_appearance), tint = Palette.muted) }
+            IconButton(onClick = onSettings) { Icon(Icons.Default.Settings, stringResource(R.string.main_cd_settings), tint = Palette.muted) }
         }
         if (!compact) Summary(fleet)
         if (mods.isNotEmpty() || canAddMods) ModsBar(mods, openMod, compact, onOpenMod, onNewMod)
 
         if (fleet.terminals.isEmpty() && link is LinkState.Connected) {
             Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                Text("Nenhum terminal vivo no Mac.", color = Palette.muted)
+                Text(stringResource(R.string.main_no_terminals), color = Palette.muted)
             }
             return@Column
         }
@@ -169,7 +172,7 @@ fun DashboardScreen(
             var share by remember { mutableFloatStateOf(split.coerceIn(MIN_SPLIT, MAX_SPLIT)) }
             Column(Modifier.fillMaxSize()) {
                 SectionHeader(
-                    title = "Spaces",
+                    title = stringResource(R.string.main_section_spaces),
                     count = fleet.spaces.size,
                     expanded = showSpaces,
                     onToggle = { onShowSpaces(!showSpaces) },
@@ -202,11 +205,11 @@ fun DashboardScreen(
                         onDragStopped = { onSplit(share) },
                     )
                 }
-                SectionHeader(title = "Agentes", count = agents.size, expanded = null, onToggle = null)
+                SectionHeader(title = stringResource(R.string.main_section_agents), count = agents.size, expanded = null, onToggle = null)
                 Box(Modifier.weight(if (showSpaces) 1f - share else 1f).fillMaxWidth()) {
                     if (agents.isEmpty()) {
                         Text(
-                            "Nenhum agente aberto.",
+                            stringResource(R.string.main_no_agents),
                             color = Palette.muted, fontSize = 13.sp,
                             modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
                         )
@@ -256,7 +259,7 @@ private fun SectionHeader(title: String, count: Int, expanded: Boolean?, onToggl
             Spacer(Modifier.width(4.dp))
             Icon(
                 if (expanded) Icons.Default.Visibility else Icons.Default.VisibilityOff,
-                if (expanded) "ocultar spaces" else "mostrar spaces",
+                stringResource(if (expanded) R.string.main_hide_spaces else R.string.main_show_spaces),
                 tint = Palette.muted,
                 modifier = Modifier.size(18.dp),
             )
@@ -288,10 +291,10 @@ private fun Summary(fleet: FleetUi) {
         Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 4.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        Pill("${fleet.terminals.size} terminais", Palette.muted)
-        if (working > 0) Pill("$working trabalhando", Palette.working)
-        if (waiting > 0) Pill("$waiting esperando", Palette.blocked)
-        if (done > 0) Pill("$done prontos", Palette.done)
+        Pill(pluralStringResource(R.plurals.main_terminals_count, fleet.terminals.size, fleet.terminals.size), Palette.muted)
+        if (working > 0) Pill(pluralStringResource(R.plurals.main_working_count, working, working), Palette.working)
+        if (waiting > 0) Pill(pluralStringResource(R.plurals.main_waiting_count, waiting, waiting), Palette.blocked)
+        if (done > 0) Pill(pluralStringResource(R.plurals.main_done_count, done, done), Palette.done)
     }
 }
 
@@ -317,7 +320,7 @@ private fun ModsBar(mods: List<app.rebanho.mods.ModInfo>, open: String?, compact
             }
         }
         Text(
-            if (mods.isEmpty()) "＋ Novo mod" else "＋", color = Palette.muted, fontSize = 14.sp, maxLines = 1, softWrap = false,
+            if (mods.isEmpty()) stringResource(R.string.main_new_mod) else "＋", color = Palette.muted, fontSize = 14.sp, maxLines = 1, softWrap = false,
             modifier = Modifier.clip(rounded(10)).border(1.dp, Palette.line, rounded(10))
                 .clickable { onNew() }.padding(horizontal = 14.dp, vertical = if (compact) 5.dp else 8.dp),
         )
@@ -400,8 +403,8 @@ private fun TerminalRow(t: Terminal, selected: Boolean, padCursor: Boolean, onOp
             }
         }
         DropdownMenu(menu, { menu = false }) {
-            DropdownMenuItem(text = { Text("Abrir") }, onClick = { menu = false; onOpen() })
-            DropdownMenuItem(text = { Text("Interromper (Esc / Ctrl+C)") }, onClick = { menu = false; onInterrupt() })
+            DropdownMenuItem(text = { Text(stringResource(R.string.main_open)) }, onClick = { menu = false; onOpen() })
+            DropdownMenuItem(text = { Text(stringResource(R.string.main_interrupt)) }, onClick = { menu = false; onInterrupt() })
         }
     }
 }

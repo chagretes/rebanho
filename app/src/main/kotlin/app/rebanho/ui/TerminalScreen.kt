@@ -1,5 +1,6 @@
 package app.rebanho.ui
 
+import app.rebanho.data.describeSshMessage
 import android.graphics.Typeface
 import android.net.Uri
 import android.view.inputmethod.InputMethodManager
@@ -60,11 +61,14 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
+import app.rebanho.L10n
+import app.rebanho.R
 import app.rebanho.RebanhoApp
 import app.rebanho.data.Connection
 import app.rebanho.protocol.Terminal
@@ -140,7 +144,7 @@ fun TerminalPane(
         ImageViewer(
             path = path,
             load = {
-                val ssh = currentConnection?.ssh ?: throw java.io.IOException("sem conexão com o Mac")
+                val ssh = currentConnection?.ssh ?: throw java.io.IOException(L10n.str(R.string.main_error_no_connection))
                 ssh.readFile(path)
             },
             onClose = { viewing = null },
@@ -198,9 +202,9 @@ fun TerminalPane(
                     ImageSender.send(conn.api, terminal.address, prepared)
                 }
                 remote?.paste("$path ")
-                Toast.makeText(context, "Imagem enviada", Toast.LENGTH_SHORT).show()
+                Toast.makeText(context, L10n.str(R.string.main_image_sent), Toast.LENGTH_SHORT).show()
             } catch (e: Exception) {
-                Toast.makeText(context, "Não deu para enviar: ${e.message}", Toast.LENGTH_LONG).show()
+                Toast.makeText(context, L10n.str(R.string.main_send_failed, e.message?.let(::describeSshMessage) ?: e.javaClass.simpleName), Toast.LENGTH_LONG).show()
             } finally {
                 sending = false
             }
@@ -235,13 +239,13 @@ fun TerminalPane(
                 },
             ) {
                 DropdownMenu(imageMenu, { imageMenu = false }) {
-                    DropdownMenuItem(text = { Text("Galeria") }, leadingIcon = { Icon(Icons.Default.PhotoLibrary, null) }, onClick = { imageMenu = false; onPickImage() })
-                    DropdownMenuItem(text = { Text("Câmera") }, leadingIcon = { Icon(Icons.Default.PhotoCamera, null) }, onClick = { imageMenu = false; onTakePhoto() })
-                    DropdownMenuItem(text = { Text("Colar imagem copiada") }, leadingIcon = { Icon(Icons.Default.ContentPaste, null) }, onClick = {
+                    DropdownMenuItem(text = { Text(stringResource(R.string.main_gallery)) }, leadingIcon = { Icon(Icons.Default.PhotoLibrary, null) }, onClick = { imageMenu = false; onPickImage() })
+                    DropdownMenuItem(text = { Text(stringResource(R.string.main_camera)) }, leadingIcon = { Icon(Icons.Default.PhotoCamera, null) }, onClick = { imageMenu = false; onTakePhoto() })
+                    DropdownMenuItem(text = { Text(stringResource(R.string.main_paste_image)) }, leadingIcon = { Icon(Icons.Default.ContentPaste, null) }, onClick = {
                         imageMenu = false
                         val clip = context.getSystemService(android.content.ClipboardManager::class.java).primaryClip
                         val uri = clip?.takeIf { it.itemCount > 0 }?.getItemAt(0)?.uri
-                        if (uri != null) sendImage(uri) else Toast.makeText(context, "Não há imagem copiada", Toast.LENGTH_SHORT).show()
+                        if (uri != null) sendImage(uri) else Toast.makeText(context, L10n.str(R.string.main_no_copied_image), Toast.LENGTH_SHORT).show()
                     })
                 }
             }
@@ -287,8 +291,8 @@ fun TerminalPane(
                 client.view?.requestFocus()
             }
             when (val s = state?.value) {
-                null -> Overlay("Sem conexão com o Mac…", progress = true)
-                RemoteTerminal.State.Waiting, RemoteTerminal.State.Attaching -> Overlay("Abrindo terminal…", progress = true)
+                null -> Overlay(stringResource(R.string.main_overlay_no_connection), progress = true)
+                RemoteTerminal.State.Waiting, RemoteTerminal.State.Attaching -> Overlay(stringResource(R.string.main_opening_terminal), progress = true)
                 is RemoteTerminal.State.Ended -> if (!s.lineDropped) EndedBanner(s.message)
                 else -> {}
             }
@@ -323,7 +327,7 @@ private fun TopBar(
         Modifier.fillMaxWidth().height(if (compact) 40.dp else 52.dp).background(Palette.surface).padding(horizontal = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        if (onBack != null) IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "painel") }
+        if (onBack != null) IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.main_cd_dashboard)) }
         else Spacer(Modifier.width(8.dp))
         StatusDot(t.statusWord)
         Spacer(Modifier.width(8.dp))
@@ -338,12 +342,12 @@ private fun TopBar(
         }
         Box {
             if (sending) CircularProgressIndicator(Modifier.padding(12.dp).width(20.dp).height(20.dp), strokeWidth = 2.dp)
-            else IconButton(onClick = onImage) { Icon(Icons.Default.Image, "enviar imagem") }
+            else IconButton(onClick = onImage) { Icon(Icons.Default.Image, stringResource(R.string.main_cd_send_image)) }
             menus()
         }
-        IconButton(onClick = onKeyboard) { Icon(Icons.Default.Keyboard, "teclado") }
+        IconButton(onClick = onKeyboard) { Icon(Icons.Default.Keyboard, stringResource(R.string.main_cd_keyboard)) }
         IconButton(onClick = onToggleImmersive) {
-            Icon(if (immersive) Icons.Default.FullscreenExit else Icons.Default.Fullscreen, "tela cheia")
+            Icon(if (immersive) Icons.Default.FullscreenExit else Icons.Default.Fullscreen, stringResource(R.string.main_cd_fullscreen))
         }
     }
 }
@@ -500,8 +504,8 @@ private fun ShortcutPalette(keys: List<SmartKey>, onPress: (SmartKey) -> Unit, o
         Column(
             Modifier.widthIn(max = 720.dp).padding(16.dp).clip(rounded(14)).background(Palette.surface).padding(14.dp)
         ) {
-            Text("Atalhos", fontWeight = FontWeight.SemiBold)
-            Text("D-pad escolhe · A envia · B ou Start fecha", color = Palette.muted, fontSize = 12.sp)
+            Text(stringResource(R.string.main_shortcuts), fontWeight = FontWeight.SemiBold)
+            Text(stringResource(R.string.main_shortcuts_hint), color = Palette.muted, fontSize = 12.sp)
             Spacer(Modifier.height(10.dp))
             // The D-pad moves by the real number of columns on screen.
             androidx.compose.foundation.layout.BoxWithConstraints {
@@ -526,7 +530,7 @@ private fun ShortcutPalette(keys: List<SmartKey>, onPress: (SmartKey) -> Unit, o
                     }
                 }
             }
-            TextButton(onClick = onClose, modifier = Modifier.align(Alignment.End)) { Text("Fechar") }
+            TextButton(onClick = onClose, modifier = Modifier.align(Alignment.End)) { Text(stringResource(R.string.main_close)) }
         }
     }
 }

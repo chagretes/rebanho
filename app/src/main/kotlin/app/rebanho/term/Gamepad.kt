@@ -5,24 +5,30 @@ import android.os.Looper
 import android.view.InputDevice
 import android.view.KeyEvent
 import android.view.MotionEvent
+import androidx.annotation.StringRes
+import app.rebanho.L10n
+import app.rebanho.R
 import com.termux.terminal.KeyHandler
 import kotlin.math.abs
 
 /** What a controller button does. The screen decides what each means where it is. */
-enum class PadAction(val label: String) {
+enum class PadAction(private val fixedLabel: String?, @StringRes private val labelRes: Int = 0) {
     ENTER("Enter"),
     ESC("Esc"),
     TAB("Tab"),
     SHIFT_TAB("⇧Tab"),
     UP("↑"), DOWN("↓"), LEFT("←"), RIGHT("→"),
-    PREV_TERMINAL("terminal anterior"),
-    NEXT_TERMINAL("próximo terminal"),
-    PAGE_UP("rolar ↑"),
-    PAGE_DOWN("rolar ↓"),
+    PREV_TERMINAL(null, R.string.core_pad_prev_terminal),
+    NEXT_TERMINAL(null, R.string.core_pad_next_terminal),
+    PAGE_UP(null, R.string.core_pad_scroll_up),
+    PAGE_DOWN(null, R.string.core_pad_scroll_down),
     CTRL_C("Ctrl+C"),
-    BOTTOM("voltar ao fim"),
-    PALETTE("atalhos"),
-    DASHBOARD("painel"),
+    BOTTOM(null, R.string.core_pad_bottom),
+    PALETTE(null, R.string.core_pad_palette),
+    DASHBOARD(null, R.string.core_pad_dashboard);
+
+    /** Literal key names stay as they are; words are resolved when read, in the current language. */
+    val label: String get() = fixedLabel ?: L10n.str(labelRes)
 }
 
 /**

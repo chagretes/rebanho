@@ -36,6 +36,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import app.rebanho.L10n
+import app.rebanho.R
 import app.rebanho.protocol.Terminal
 
 /** The colors in force. Compose state: changing the look (Looks.set) redraws everything that reads them. */
@@ -122,15 +124,15 @@ fun statusColor(word: String?): Color = when (word) {
 
 fun statusLabel(t: Terminal): String = when (t.statusWord) {
     "blocked" -> when (t.status?.kind) {
-        "permission" -> "pedindo permissão"
-        "question" -> "perguntou algo"
-        "auth" -> "precisa de login"
-        else -> "esperando você"
+        "permission" -> L10n.str(R.string.look_status_permission)
+        "question" -> L10n.str(R.string.look_status_question)
+        "auth" -> L10n.str(R.string.look_status_auth)
+        else -> L10n.str(R.string.look_status_waiting)
     }
-    "error" -> "erro"
-    "working" -> t.status?.progress?.let { "trabalhando $it%" } ?: "trabalhando"
-    "done" -> "pronto"
-    "idle" -> "ocioso"
+    "error" -> L10n.str(R.string.look_status_error)
+    "working" -> t.status?.progress?.let { L10n.str(R.string.look_status_working_progress, it.toString()) } ?: L10n.str(R.string.look_status_working)
+    "done" -> L10n.str(R.string.look_status_done)
+    "idle" -> L10n.str(R.string.look_status_idle)
     null -> t.foreground?.name?.takeIf { it.isNotBlank() } ?: "shell"
     else -> t.statusWord!!
 }
@@ -169,9 +171,9 @@ fun ago(ms: Long?): String {
     if (ms == null || ms <= 0) return ""
     val s = ((System.currentTimeMillis() - ms) / 1000).coerceAtLeast(0)
     return when {
-        s < 60 -> "agora"
-        s < 3600 -> "há ${s / 60} min"
-        s < 86400 -> "há ${s / 3600} h"
-        else -> "há ${s / 86400} d"
+        s < 60 -> L10n.str(R.string.look_ago_now)
+        s < 3600 -> L10n.str(R.string.look_ago_minutes, s / 60)
+        s < 86400 -> L10n.str(R.string.look_ago_hours, s / 3600)
+        else -> L10n.str(R.string.look_ago_days, s / 86400)
     }
 }

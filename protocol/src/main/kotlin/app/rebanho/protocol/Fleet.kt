@@ -150,9 +150,9 @@ object FleetLayout {
 
     /**
      * Groups live terminals by Herdr.app's layout document when there is one, else by the
-     * `herdr.space` / `herdr.tab` labels. Terminals in no space end up in "Outros".
+     * `herdr.space` / `herdr.tab` labels. Terminals in no space end up in [otherName].
      */
-    fun group(terminals: List<Terminal>, doc: HerdrAppDoc?, otherName: String = "Outros"): List<SpaceView> {
+    fun group(terminals: List<Terminal>, doc: HerdrAppDoc?, otherName: String = "Other"): List<SpaceView> {
         val live = terminals.filter { it.isLive }
         val byAddress = live.associateBy { it.address }
         val placed = HashSet<String>()

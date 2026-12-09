@@ -1,5 +1,6 @@
 package app.rebanho.ui
 
+import app.rebanho.data.describeSshMessage
 import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.graphics.Bitmap
@@ -38,12 +39,15 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.core.content.FileProvider
+import app.rebanho.L10n
+import app.rebanho.R
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.File
@@ -69,13 +73,13 @@ fun ImageViewer(path: String, load: suspend () -> ByteArray, onClose: () -> Unit
         state = try {
             withContext(Dispatchers.IO) {
                 val bytes = load()
-                val bitmap = decode(bytes) ?: throw java.io.IOException("não é uma imagem que o Android abra")
+                val bitmap = decode(bytes) ?: throw java.io.IOException(L10n.str(R.string.main_not_an_image))
                 Loaded.Ready(bitmap, bytes)
             }
         } catch (e: Exception) {
-            Loaded.Failed(e.message ?: e.javaClass.simpleName)
+            Loaded.Failed(e.message?.let(::describeSshMessage) ?: e.javaClass.simpleName)
         } catch (e: OutOfMemoryError) {
-            Loaded.Failed("imagem grande demais")
+            Loaded.Failed(L10n.str(R.string.main_image_too_big))
         }
     }
 
@@ -87,7 +91,7 @@ fun ImageViewer(path: String, load: suspend () -> ByteArray, onClose: () -> Unit
             when (val s = state) {
                 Loaded.Loading -> CircularProgressIndicator(Modifier.align(Alignment.Center), color = Palette.accent)
                 is Loaded.Failed -> Column(Modifier.align(Alignment.Center).padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                    Text("Não deu para abrir", color = Color.White, fontSize = 18.sp)
+                    Text(stringResource(R.string.main_cannot_open), color = Color.White, fontSize = 18.sp)
                     Text(s.message, color = Palette.muted, fontSize = 14.sp, modifier = Modifier.padding(top = 8.dp))
                 }
                 is Loaded.Ready -> Image(
@@ -132,10 +136,10 @@ fun ImageViewer(path: String, load: suspend () -> ByteArray, onClose: () -> Unit
                 val ready = state as? Loaded.Ready
                 if (ready != null) {
                     IconButton(onClick = { share(context, path, ready.bytes) }) {
-                        Icon(Icons.Filled.Share, "Compartilhar", tint = Color.White)
+                        Icon(Icons.Filled.Share, stringResource(R.string.main_share), tint = Color.White)
                     }
                 }
-                IconButton(onClick = onClose) { Icon(Icons.Filled.Close, "Fechar", tint = Color.White) }
+                IconButton(onClick = onClose) { Icon(Icons.Filled.Close, stringResource(R.string.main_close), tint = Color.White) }
             }
         }
     }
@@ -163,6 +167,6 @@ private fun share(context: android.content.Context, path: String, bytes: ByteArr
     try {
         context.startActivity(Intent.createChooser(send, null).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
     } catch (_: ActivityNotFoundException) {
-        Toast.makeText(context, "Nenhum app recebe imagens", Toast.LENGTH_SHORT).show()
+        Toast.makeText(context, L10n.str(R.string.main_no_app_images), Toast.LENGTH_SHORT).show()
     }
 }

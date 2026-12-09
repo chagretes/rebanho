@@ -1,13 +1,13 @@
-# Mods do celular (Rebanho)
+# Phone mods (Rebanho)
 
-Cada pasta aqui é um mod do Rebanho, o app Android do herdr. Os mods rodam neste computador e o
-celular desenha o que eles devolvem: um chip por mod no painel do app.
+Each folder here is a Rebanho mod (Rebanho is herdr's Android app). Mods run on this computer and
+the phone draws what they return: one chip per mod on the app's dashboard.
 
-- **Criar um mod:** no app, toque em **＋ Novo mod**, descreva o que quer e escolha "Criar com
-  agente": um agente abre aqui, num terminal que você acompanha pelo celular. Ou peça a qualquer
-  agente nesta pasta: ele segue o `AGENTS.md`.
-- **Mudar um mod:** dentro do mod, no app, toque em ✎.
-- **Formato:** `AGENTS.md` tem tudo (pedido, resposta, ações). O `exemplo/` usa cada parte.
+- **Create a mod:** in the app, tap **＋ New mod**, describe what you want and pick "Create with
+  agent": an agent opens here, in a terminal you can follow from the phone. Or ask any agent in
+  this folder: it follows `AGENTS.md`.
+- **Change a mod:** inside the mod, in the app, tap ✎.
+- **Format:** `AGENTS.md` has everything (request, reply, actions, language). `exemplo/` uses every part.
 
-O app atualiza `README.md`, `AGENTS.md` e `CLAUDE.md` quando muda de versão; as pastas dos mods
-são suas e ele nunca mexe nelas. Notas suas: `AGENTS.local.md`.
+The app updates `README.md`, `AGENTS.md` and `CLAUDE.md` when it gets a new version; the mod
+folders are yours and it never touches them. Your own notes: `AGENTS.local.md`.
