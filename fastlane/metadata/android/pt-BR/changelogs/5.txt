@@ -1,0 +1,3 @@
+• Encontra agentes instalados em pastas que só o arquivo de inicialização do shell adiciona (como ~/.local/bin).
+• Volta para a tela inicial assim que um servidor novo conecta.
+• Funciona também com computadores Linux: os textos dizem "computador" em vez de "Mac".

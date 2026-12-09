@@ -7,7 +7,7 @@
 
 <p align="center"><a href="README.md">English</a> · <b>Português</b></p>
 
-<p align="center">Cliente Android nativo para o <a href="https://github.com/herdrdev/herdr">herdr</a>: seus terminais e agentes do Mac, no celular.</p>
+<p align="center">Cliente Android nativo para o <a href="https://github.com/herdrdev/herdr">herdr</a>: seus terminais e agentes do computador, no celular.</p>
 
 ---
 
@@ -40,13 +40,13 @@ terminais rodam num emulador nativo, com atalhos para o que mais se usa com agen
   comuns de permissão dos agentes (sim, sempre, não) quando eles pedem.
 - **Mandar imagens** da galeria ou da câmera para o terminal.
 - **Links e imagens:** tocar num link abre o navegador; tocar no caminho de uma imagem
-  (`~/Desktop/tela.png`, `./out/grafico.png`) abre a imagem do Mac em tela cheia, com zoom e
+  (`~/Desktop/tela.png`, `./out/grafico.png`) abre a imagem do computador em tela cheia, com zoom e
   compartilhamento.
 - **Controle (gamepad):** A Enter · B Esc · X Tab · Y ⇧Tab · direcional/analógico setas ·
   L1/R1 terminal anterior/próximo · L2/R2 rolar · L3 Ctrl+C · R3 voltar ao fim ·
   Start atalhos · Select painel.
 - **Mods do celular:** telas que você (ou um agente) escreve em qualquer linguagem e que rodam no
-  Mac. Veja abaixo.
+  computador. Veja abaixo.
 - **Aparência** (ícone de paleta no painel): 17 temas (Dracula, Nord, Tokyo Night, Catppuccin,
   Gruvbox, Solarized…), cor de destaque livre, fundo de cor, degradê, aurora, padrão (inclusive
   ovelhinhas) ou foto com desfoque, painéis translúcidos, fonte e cores do terminal, cursor,
@@ -62,14 +62,15 @@ certificado que o assina é:
 30:D9:83:15:60:5F:30:79:F3:93:F7:C4:74:57:53:ED:32:E4:96:7F:89:5E:4A:AD:37:9A:4F:AB:38:41:89:CB
 ```
 
-1. No Mac: instale o [herdr](https://github.com/herdrdev/herdr) (o comando `hc` precisa
-   existir) e ligue o **Login Remoto** em Ajustes do Sistema › Geral › Compartilhamento.
-2. No app: escolha o Mac entre os encontrados na rede (ou digite o host: IP, `nome.local` ou
+1. No computador: instale o [herdr](https://github.com/herdrdev/herdr) (o comando `hc` precisa
+   existir) e ligue o SSH (no macOS: **Login Remoto** em Ajustes do Sistema › Geral ›
+   Compartilhamento; no Linux: `openssh-server`).
+2. No app: escolha o computador entre os encontrados na rede (ou digite o host: IP, `nome.local` ou
    endereço do Tailscale) e o usuário.
-3. Digite a senha do Mac uma vez: o app entra com ela, adiciona a própria chave SSH em
+3. Digite a senha do computador uma vez: o app entra com ela, adiciona a própria chave SSH em
    `~/.ssh/authorized_keys` e esquece a senha. Dali em diante usa só a chave. Se preferir não
    digitar a senha, "Ou adicione a chave à mão" mostra um comando para rodar no Terminal.
-4. Na primeira conexão, confirme a impressão digital da chave do Mac. Se ela mudar depois, o
+4. Na primeira conexão, confirme a impressão digital da chave do computador. Se ela mudar depois, o
    app avisa antes de conectar.
 
 A chave privada fica no armazenamento do app, fora de backups. O app não fala com nenhum servidor
@@ -82,7 +83,7 @@ app roda o programa pelo SSH, manda o pedido em JSON no stdin, e o programa resp
 inteira em JSON: seções, cartões, badges, abas e botões. O app desenha tudo com os próprios
 componentes. Não há HTML nem código de interface.
 
-- **＋ Novo mod** no painel: na primeira vez, o app prepara a pasta no Mac com o guia
+- **＋ Novo mod** no painel: na primeira vez, o app prepara a pasta no computador com o guia
   (`AGENTS.md`) e um mod de exemplo. Depois, descreva o que quer e escolha **Criar com agente**: o
   app abre `claude`, `codex` ou `gemini` (o que estiver instalado) num terminal na pasta dos mods,
   com a tarefa escrita. Você acompanha pelo celular, e o mod aparece quando fica pronto.

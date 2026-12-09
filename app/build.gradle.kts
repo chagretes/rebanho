@@ -13,8 +13,8 @@ android {
         applicationId = "app.rebanho"
         minSdk = 28 // Galaxy Note 8 tops out at Android 9
         targetSdk = 35
-        versionCode = 4
-        versionName = "0.3.0"
+        versionCode = 5
+        versionName = "0.3.1"
         // Only the languages the app is translated to; drops partial ones from libraries.
         resourceConfigurations += listOf("en", "pt", "es", "fr", "de")
     }

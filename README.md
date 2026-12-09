@@ -63,7 +63,8 @@ certificate's SHA-256 is:
 ```
 
 1. On your computer: install [herdr](https://github.com/herdrdev/herdr) (the `hc` command must
-   exist) and enable SSH (on macOS: **Remote Login** in System Settings › General › Sharing).
+   exist) and enable SSH (on macOS: **Remote Login** in System Settings › General › Sharing; on Linux:
+   `openssh-server`).
 2. In the app: pick your computer from the ones found on the network (or type the host: IP,
    `name.local` or a Tailscale address), then the user.
 3. Type the computer's password once: the app logs in with it, adds its own SSH key to

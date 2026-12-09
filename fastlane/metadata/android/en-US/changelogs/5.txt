@@ -1,0 +1,3 @@
+• Finds agents installed in folders that only the shell's startup file adds (like ~/.local/bin).
+• Back to the dashboard as soon as a new server connects.
+• Works with Linux computers too: the texts say "computer" instead of "Mac".

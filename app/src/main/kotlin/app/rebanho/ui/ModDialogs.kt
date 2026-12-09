@@ -42,8 +42,8 @@ import kotlinx.coroutines.withContext
 private fun rememberAgents(connection: Connection?): List<String>? {
     var agents by remember { mutableStateOf<List<String>?>(null) }
     LaunchedEffect(connection?.generation) {
-        val ssh = connection?.ssh ?: return@LaunchedEffect
-        agents = runCatching { withContext(Dispatchers.IO) { ModKit.agents(ssh) } }.getOrDefault(emptyList())
+        val c = connection ?: return@LaunchedEffect
+        agents = runCatching { withContext(Dispatchers.IO) { ModKit.agents(c.api, c.ssh) } }.getOrDefault(emptyList())
     }
     return agents
 }

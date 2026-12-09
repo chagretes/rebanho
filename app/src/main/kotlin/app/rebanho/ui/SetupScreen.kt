@@ -66,6 +66,7 @@ import app.rebanho.ssh.HostKeySeen
 import app.rebanho.ssh.UnknownHostKeyException
 import app.rebanho.ssh.HostKeyMismatchException
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.rememberCoroutineScope
 import kotlinx.coroutines.launch
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -105,6 +106,15 @@ fun SetupScreen(onBack: (() -> Unit)?, startNew: Boolean = false) {
     DisposableEffect(Unit) { discovery.start(); onDispose { discovery.stop() } }
     var keepConnected by remember { mutableStateOf(app.settings.keepConnected) }
     val link by app.repo.link.collectAsState()
+    // After Connect: back to the dashboard once the new connection is up. 1 = asked, 2 = saw it start.
+    var leaving by remember { mutableStateOf(0) }
+    LaunchedEffect(link, leaving) {
+        when {
+            leaving == 1 && link !is LinkState.Connected -> leaving = 2
+            leaving == 2 && link is LinkState.Connected -> { leaving = 0; onBack?.invoke() }
+            leaving == 2 && (link is LinkState.Failed || link is LinkState.HostKeyChanged) -> leaving = 0
+        }
+    }
     val pubKey = remember { app.settings.identity.authorizedKeysLine }
     val keyCommand = remember(pubKey) {
         "mkdir -p ~/.ssh && echo '$pubKey' >> ~/.ssh/authorized_keys && chmod 600 ~/.ssh/authorized_keys"
@@ -283,10 +293,13 @@ fun SetupScreen(onBack: (() -> Unit)?, startNew: Boolean = false) {
                         password = ""
                         app.repo.updateHost(config, trusted = seen)
                     } catch (e: UnknownHostKeyException) {
+                        leaving = 1
                         askTrust = config to e.seen
                     } catch (e: HostKeyMismatchException) {
+                        leaving = 0
                         authError = context.getString(R.string.main_link_key_changed)
                     } catch (e: Exception) {
+                        leaving = 0
                         val msg = (e.cause?.message ?: e.message ?: e.javaClass.simpleName)
                         authError = if (msg.contains("Auth fail", true) || msg.contains("Auth cancel", true)) context.getString(R.string.main_password_refused)
                         else context.getString(R.string.main_authorize_failed, describeSshMessage(msg))
@@ -298,7 +311,7 @@ fun SetupScreen(onBack: (() -> Unit)?, startNew: Boolean = false) {
 
             Button(
                 enabled = host.isNotBlank() && user.isNotBlank() && !authorizing,
-                onClick = { if (password.isNotEmpty()) authorize(edited(), null) else app.repo.updateHost(edited()) },
+                onClick = { leaving = 1; if (password.isNotEmpty()) authorize(edited(), null) else app.repo.updateHost(edited()) },
                 modifier = Modifier.fillMaxWidth().height(52.dp),
             ) { Text(stringResource(R.string.main_connect), fontSize = 16.sp) }
             if (authorizing) Text(stringResource(R.string.main_authorizing), color = Palette.muted, fontSize = 13.sp)

@@ -1,0 +1,3 @@
+• Trouve les agents installés dans des dossiers que seul le fichier de démarrage du shell ajoute (comme ~/.local/bin).
+• Retour au tableau de bord dès qu'un nouveau serveur se connecte.
+• Fonctionne aussi avec les ordinateurs Linux : les textes disent « ordinateur » au lieu de « Mac ».

@@ -1,0 +1,3 @@
+• Encuentra agentes instalados en carpetas que solo añade el archivo de inicio del shell (como ~/.local/bin).
+• Vuelve al panel en cuanto un servidor nuevo se conecta.
+• También funciona con ordenadores Linux: los textos dicen "ordenador" en lugar de "Mac".

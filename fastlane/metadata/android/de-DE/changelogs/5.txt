@@ -1,0 +1,3 @@
+• Findet Agenten in Ordnern, die nur die Startdatei der Shell hinzufügt (wie ~/.local/bin).
+• Zurück zur Übersicht, sobald ein neuer Server verbunden ist.
+• Funktioniert auch mit Linux-Computern: Die Texte sagen „Computer" statt „Mac".

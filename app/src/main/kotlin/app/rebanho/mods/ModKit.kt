@@ -64,11 +64,19 @@ object ModKit {
         }
     }
 
-    /** The agents installed on the Mac, in order of preference. */
-    fun agents(ssh: SshLink): List<String> {
-        val names = AGENTS.keys.joinToString(" ")
-        val r = ssh.exec(ssh.loginShell("for a in $names; do command -v \$a >/dev/null 2>&1 && echo \$a; done"), timeoutMs = 20_000)
-        val found = r.text.lines().map { it.trim() }.toSet()
+    /**
+     * The agents installed on the Mac, in order of preference. Asks herdr's core first: agents run
+     * with its environment, which often has folders (like ~/.local/bin) that only .zshrc adds and a
+     * login shell over SSH lacks. The login shell is the fallback for an older core.
+     */
+    suspend fun agents(api: HcApi, ssh: SshLink): List<String> {
+        val script = "for a in ${AGENTS.keys.joinToString(" ")}; do command -v \$a >/dev/null 2>&1 && echo \$a; done"
+        val found = mutableSetOf<String>()
+        runCatching { api.exec(listOf("/bin/sh", "-c", script), timeoutSeconds = 20) }
+            .onSuccess { found += it.stdout.lines().map(String::trim) }
+        if (found.none { it in AGENTS }) runCatching {
+            kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { ssh.exec(ssh.loginShell(script), timeoutMs = 20_000) }
+        }.onSuccess { found += it.text.lines().map(String::trim) }
         return AGENTS.keys.filter { it in found }
     }
 
