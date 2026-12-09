@@ -94,6 +94,32 @@ class HerdrRepository(private val settings: Settings, private val scope: Corouti
     private val _connection = MutableStateFlow<Connection?>(null)
     val connection: StateFlow<Connection?> = _connection.asStateFlow()
 
+    /** Mobile mods found on the Mac (`~/.config/herdr-app/mobile`), read on each connection and on request. */
+    private val _mods = MutableStateFlow<List<app.rebanho.mods.ModInfo>>(emptyList())
+    val mods: StateFlow<List<app.rebanho.mods.ModInfo>> = _mods.asStateFlow()
+
+    /** Where the mods live on the Mac and whether the kit is there (null until the first listing). */
+    private val _modsHome = MutableStateFlow<app.rebanho.mods.ModListing?>(null)
+    val modsHome: StateFlow<app.rebanho.mods.ModListing?> = _modsHome.asStateFlow()
+
+    fun refreshMods() {
+        val ssh = _connection.value?.ssh ?: return
+        scope.launch(Dispatchers.IO) {
+            runCatching {
+                var listing = app.rebanho.mods.ModHost.list(ssh)
+                // A Mac set up by an older app gets the newer guide (the mods themselves stay as they are).
+                val kit = listing.kit
+                if (kit != null && kit < app.rebanho.mods.ModKit.VERSION) {
+                    app.rebanho.mods.ModKit.install(ssh, app.rebanho.RebanhoApp.instance, listing.dir, withExample = false)
+                    listing = listing.copy(kit = app.rebanho.mods.ModKit.VERSION)
+                }
+                listing
+            }
+                .onSuccess { _modsHome.value = it; _mods.value = it.mods }
+                .onFailure { Log.w(TAG, "mods", it) }
+        }
+    }
+
     private val _statusChanges = MutableSharedFlow<FleetState.Change.StatusChanged>(extraBufferCapacity = 64)
     val statusChanges: SharedFlow<FleetState.Change.StatusChanged> = _statusChanges
 
@@ -193,6 +219,7 @@ class HerdrRepository(private val settings: Settings, private val scope: Corouti
 
             generation++
             _connection.value = Connection(generation, api, hello.core.name, ssh)
+            refreshMods()
             _link.value = LinkState.Connected(hello.core.name)
 
             var layoutJob: Job? = null

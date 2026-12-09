@@ -64,6 +64,10 @@ class MainActivity : ComponentActivity() {
 
     // Screen state the activity also drives (gamepad, intents).
     private var selected by mutableStateOf<String?>(null)
+    /** A mobile mod shown where the terminal goes (its name), or null for the terminal. */
+    private var openMod by mutableStateOf<String?>(null)
+    private var newModOpen by mutableStateOf(false)
+    private var editingMod by mutableStateOf<String?>(null)
     private var showDashboardNarrow by mutableStateOf(true)
     private var showSetup by mutableStateOf(false)
     private var paletteOpen by mutableStateOf(false)
@@ -127,6 +131,7 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun open(address: String) {
+        openMod = null
         selected = address
         padCursor = address
         app.settings.lastTerminal = address
@@ -150,7 +155,7 @@ class MainActivity : ComponentActivity() {
         }
     }
 
-    private val terminalOnScreen get() = selected != null && (wide || !showDashboardNarrow) && !showSetup
+    private val terminalOnScreen get() = selected != null && openMod == null && (wide || !showDashboardNarrow) && !showSetup
 
     // ---- gamepad ----
 
@@ -261,6 +266,15 @@ class MainActivity : ComponentActivity() {
         val link by app.repo.link.collectAsState()
         val fleet by app.repo.fleet.collectAsState()
         val connection by app.repo.connection.collectAsState()
+        val mods by app.repo.mods.collectAsState()
+        val modsHome by app.repo.modsHome.collectAsState()
+        // New or changed mods (an agent finishing one on the Mac) show up within 30 s.
+        LaunchedEffect(connection?.generation) {
+            while (connection != null) {
+                kotlinx.coroutines.delay(30_000)
+                app.repo.refreshMods()
+            }
+        }
 
         // Android 13+ asks before showing notifications (the Note 8 on Android 9 never asks).
         val notifPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {}
@@ -302,12 +316,31 @@ class MainActivity : ComponentActivity() {
                         },
                         onSettings = { showSetup = true },
                         onShowPadHelp = { padHelp = true },
+                        mods = mods,
+                        openMod = openMod,
+                        onOpenMod = {
+                            openMod = it.name
+                            showDashboardNarrow = false
+                            app.repo.refreshMods()
+                        },
+                        canAddMods = connection != null && modsHome != null,
+                        onNewMod = { newModOpen = true; app.repo.refreshMods() },
                     )
                 }
             }
+            val mod = mods.find { it.name == openMod }
             val terminalPane: @Composable (Modifier, Boolean) -> Unit = { m, showBack ->
                 Box(m) {
-                    if (current == null) {
+                    if (mod != null) {
+                        ModScreen(
+                            mod = mod,
+                            connection = connection,
+                            terminal = selected,
+                            onBack = if (showBack) ({ showDashboardNarrow = true }) else ({ openMod = null }),
+                            onOpenTerminal = { open(it) },
+                            onEdit = { editingMod = mod.name },
+                        )
+                    } else if (current == null) {
                         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                             Text(
                                 if (selected == null) "Escolha um terminal" else "Terminal não está mais vivo",
@@ -357,13 +390,35 @@ class MainActivity : ComponentActivity() {
                         terminalPane(Modifier.weight(1f).fillMaxHeight(), false)
                     }
                 } else {
-                    if (showDashboardNarrow || selected == null) dashboard(Modifier.fillMaxSize())
+                    if (showDashboardNarrow || (selected == null && mod == null)) dashboard(Modifier.fillMaxSize())
                     else terminalPane(Modifier.fillMaxSize(), true)
-                    BackHandler(enabled = !showDashboardNarrow && selected != null) {
+                    BackHandler(enabled = !showDashboardNarrow && (selected != null || mod != null)) {
                         if (paletteOpen) paletteOpen = false else showDashboardNarrow = true
                     }
                 }
             }
+        }
+
+        if (newModOpen) NewModDialog(
+            listing = modsHome,
+            connection = connection,
+            onDismiss = { newModOpen = false },
+            onOpenTerminal = { open(it) },
+            onOpenMod = { name ->
+                openMod = name
+                showDashboardNarrow = false
+            },
+            onChanged = { app.repo.refreshMods() },
+        )
+        editingMod?.let { name ->
+            EditModDialog(
+                slug = name,
+                title = mods.find { it.name == name }?.title ?: name,
+                listing = modsHome,
+                connection = connection,
+                onDismiss = { editingMod = null },
+                onOpenTerminal = { open(it) },
+            )
         }
 
         HostKeyDialogs(link)

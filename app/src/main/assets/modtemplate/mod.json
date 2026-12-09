@@ -1,0 +1,6 @@
+{
+  "title": "{{TITLE}}",
+  "icon": "{{ICON}}",
+  "description": "{{DESCRIPTION}}",
+  "run": ["python3", "-I", "main.py"]
+}

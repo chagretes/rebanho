@@ -96,6 +96,12 @@ fun DashboardScreen(
     onInterrupt: (Terminal) -> Unit,
     onSettings: () -> Unit,
     onShowPadHelp: () -> Unit,
+    mods: List<app.rebanho.mods.ModInfo> = emptyList(),
+    openMod: String? = null,
+    onOpenMod: (app.rebanho.mods.ModInfo) -> Unit = {},
+    /** Shows the mods bar even without mods, with ＋ to make one. */
+    canAddMods: Boolean = false,
+    onNewMod: () -> Unit = {},
 ) {
     val collapsed = remember { mutableStateMapOf<String, Boolean>() }
     val rows = remember(fleet, collapsed.toMap()) {
@@ -146,6 +152,7 @@ fun DashboardScreen(
             IconButton(onClick = onSettings) { Icon(Icons.Default.Settings, "configurações", tint = Palette.muted) }
         }
         if (!compact) Summary(fleet)
+        if (mods.isNotEmpty() || canAddMods) ModsBar(mods, openMod, compact, onOpenMod, onNewMod)
 
         if (fleet.terminals.isEmpty() && link is LinkState.Connected) {
             Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
@@ -282,6 +289,35 @@ private fun Summary(fleet: FleetUi) {
         if (working > 0) Pill("$working trabalhando", Palette.working)
         if (waiting > 0) Pill("$waiting esperando", Palette.blocked)
         if (done > 0) Pill("$done prontos", Palette.done)
+    }
+}
+
+/** The mobile mods from the Mac, one chip each: a tap opens it where the terminal goes. */
+@Composable
+private fun ModsBar(mods: List<app.rebanho.mods.ModInfo>, open: String?, compact: Boolean, onOpen: (app.rebanho.mods.ModInfo) -> Unit, onNew: () -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 12.dp, vertical = if (compact) 2.dp else 6.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        mods.forEach { m ->
+            val on = m.name == open
+            Row(
+                Modifier.clip(RoundedCornerShape(10.dp))
+                    .background(if (on) Palette.accent.copy(alpha = 0.2f) else Palette.surface2)
+                    .clickable { onOpen(m) }
+                    .padding(horizontal = 12.dp, vertical = if (compact) 5.dp else 8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(m.icon, fontSize = 15.sp)
+                Spacer(Modifier.width(6.dp))
+                Text(m.title, color = if (on) Palette.accent else Palette.text, fontSize = 14.sp, maxLines = 1, softWrap = false)
+            }
+        }
+        Text(
+            if (mods.isEmpty()) "＋ Novo mod" else "＋", color = Palette.muted, fontSize = 14.sp, maxLines = 1, softWrap = false,
+            modifier = Modifier.clip(RoundedCornerShape(10.dp)).border(1.dp, Palette.line, RoundedCornerShape(10.dp))
+                .clickable { onNew() }.padding(horizontal = 14.dp, vertical = if (compact) 5.dp else 8.dp),
+        )
     }
 }
 

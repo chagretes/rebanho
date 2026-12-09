@@ -134,40 +134,76 @@ class SshLink(
         }
     }
 
+    class ExecResult(val exit: Int, val out: ByteArray, val err: String) {
+        val text get() = out.toString(Charsets.UTF_8)
+    }
+
     /**
-     * Reads a file on the Mac over its own exec channel (`cat`), up to [maxBytes]. A path starting
-     * with `~/` is taken from the home folder; anything else is used as given (absolute).
+     * Runs a shell command on the Mac over its own exec channel, feeding it [stdin] and keeping at
+     * most [maxBytes] of its output. Gives up after [timeoutMs].
      */
-    fun readFile(path: String, maxBytes: Int = 40 * 1024 * 1024): ByteArray {
+    fun exec(command: String, stdin: ByteArray? = null, timeoutMs: Long = 60_000, maxBytes: Int = 40 * 1024 * 1024): ExecResult {
         val s = session ?: throw java.io.IOException("sem conexão")
-        fun quote(p: String) = "'" + p.replace("'", "'\\''") + "'"
-        val target = if (path.startsWith("~/")) "\"\$HOME\"/" + quote(path.removePrefix("~/")) else quote(path)
         val ch = s.openChannel("exec") as ChannelExec
-        ch.setCommand("cat -- $target")
+        ch.setCommand(command)
         val err = java.io.ByteArrayOutputStream()
         ch.setErrStream(err, true)
         val input = ch.inputStream
+        val output = ch.outputStream
         ch.connect(10_000)
+        val deadline = System.currentTimeMillis() + timeoutMs
+        val killer = Thread {
+            try {
+                while (!ch.isClosed) {
+                    if (System.currentTimeMillis() > deadline) { ch.disconnect(); break }
+                    Thread.sleep(100)
+                }
+            } catch (_: InterruptedException) {}
+        }.apply { isDaemon = true; start() }
         try {
+            if (stdin != null) output.write(stdin)
+            output.close()
             val out = java.io.ByteArrayOutputStream()
             val buf = ByteArray(64 * 1024)
             while (true) {
-                val n = input.read(buf)
+                val n = try { input.read(buf) } catch (e: java.io.IOException) { if (ch.isConnected) throw e else -1 }
                 if (n < 0) break
                 out.write(buf, 0, n)
-                if (out.size() > maxBytes) throw java.io.IOException("arquivo grande demais")
+                if (out.size() > maxBytes) throw java.io.IOException("saída grande demais")
             }
+            if (System.currentTimeMillis() > deadline) throw java.io.IOException("demorou demais (${timeoutMs / 1000}s)")
             // The exit status arrives just after the output ends.
             var waited = 0
             while (!ch.isClosed && waited < 2000) { Thread.sleep(20); waited += 20 }
-            if (ch.exitStatus != 0) {
-                val msg = err.toString(Charsets.UTF_8.name()).trim().substringAfter("cat: ").ifBlank { "não deu para ler" }
-                throw java.io.IOException(msg)
-            }
-            return out.toByteArray()
+            return ExecResult(ch.exitStatus, out.toByteArray(), err.toString(Charsets.UTF_8.name()))
         } finally {
+            killer.interrupt()
             ch.disconnect()
         }
+    }
+
+    /**
+     * Runs [inner] in the person's login shell, so it sees their PATH (Homebrew, glab, adb...), with
+     * the same `VAR=value` settings and hc folder as the configured `hc connect` command: scripts
+     * that call `hc` reach the same core this app shows.
+     */
+    fun loginShell(inner: String): String {
+        val words = target.command.trim().split(Regex("\\s+"))
+        val env = words.takeWhile { it.matches(Regex("[A-Za-z_][A-Za-z0-9_]*=.*")) }
+        val hc = words.drop(env.size).firstOrNull()
+        val prefix = buildString {
+            env.forEach { append("export ").append(it).append("; ") }
+            if (hc != null && hc.startsWith("/")) append("export PATH=").append(quote(hc.substringBeforeLast('/'))).append(":\"\$PATH\"; ")
+        }
+        return "exec \"\${SHELL:-/bin/zsh}\" -l -c " + quote(prefix + inner)
+    }
+
+    /** Reads a file on the Mac (`cat`), up to [maxBytes]; `~/` is the home folder. */
+    fun readFile(path: String, maxBytes: Int = 40 * 1024 * 1024): ByteArray {
+        val target = if (path.startsWith("~/")) "\"\$HOME\"/" + quote(path.removePrefix("~/")) else quote(path)
+        val r = exec("cat -- $target", timeoutMs = 120_000, maxBytes = maxBytes)
+        if (r.exit != 0) throw java.io.IOException(r.err.trim().substringAfter("cat: ").ifBlank { "não deu para ler" })
+        return r.out
     }
 
     fun close() {
@@ -176,6 +212,9 @@ class SshLink(
     }
 
     companion object {
+        /** Single quotes for the shell. */
+        fun quote(p: String) = "'" + p.replace("'", "'\\''") + "'"
+
         /**
          * Android has no JDK 15+ EdDSA/XDH: point JSch at its BouncyCastle implementations.
          * Harmless on a desktop JVM; call once before the first connect.
