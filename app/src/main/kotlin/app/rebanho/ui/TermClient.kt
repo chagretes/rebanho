@@ -72,7 +72,7 @@ class TermClient(
     }
     override fun onColorsChanged(session: TerminalSession) { view?.invalidate() }
     override fun onTerminalCursorStateChange(state: Boolean) {}
-    override fun getTerminalCursorStyle(): Int? = null
+    override fun getTerminalCursorStyle(): Int? = Looks.current.cursor
 
     // --- view ---
     override fun onScale(scale: Float): Float {

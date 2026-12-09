@@ -60,8 +60,8 @@ private fun AgentChips(agents: List<String>?, picked: String?, onPick: (String) 
             agents.forEach { a ->
                 val on = a == picked
                 Text(
-                    a, color = if (on) Palette.bg else Palette.text, fontSize = 14.sp,
-                    modifier = Modifier.clip(RoundedCornerShape(14.dp)).background(if (on) Palette.accent else Palette.surface3)
+                    a, color = if (on) Palette.onAccent else Palette.text, fontSize = 14.sp,
+                    modifier = Modifier.clip(rounded(14)).background(if (on) Palette.accent else Palette.surface3)
                         .clickable { onPick(a) }.padding(horizontal = 12.dp, vertical = 6.dp),
                 )
             }

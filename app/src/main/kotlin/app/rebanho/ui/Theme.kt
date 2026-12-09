@@ -15,6 +15,15 @@ import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.darkColorScheme
+import androidx.compose.material3.lightColorScheme
+import androidx.compose.material3.LocalTextStyle
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.Density
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
@@ -29,41 +38,75 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.rebanho.protocol.Terminal
 
+/** The colors in force. Compose state: changing the look (Looks.set) redraws everything that reads them. */
 object Palette {
-    val bg = Color(0xFF0E1116)
-    val surface = Color(0xFF161B22)
-    val surface2 = Color(0xFF1F2630)
-    val surface3 = Color(0xFF2A3340)
-    val line = Color(0xFF30363D)
-    val text = Color(0xFFE6EDF3)
-    val muted = Color(0xFF8B949E)
-    val accent = Color(0xFF7FD48B)
-    val blocked = Color(0xFFF0883E)
-    val error = Color(0xFFF85149)
-    val working = Color(0xFF58A6FF)
-    val done = Color(0xFF7FD48B)
-    val idle = Color(0xFF6E7681)
+    var dark by mutableStateOf(true)
+    var bg by mutableStateOf(Color(0xFF0E1116))
+    var surface by mutableStateOf(Color(0xFF161B22))
+    var surface2 by mutableStateOf(Color(0xFF1F2630))
+    var surface3 by mutableStateOf(Color(0xFF2A3340))
+    var line by mutableStateOf(Color(0xFF30363D))
+    var text by mutableStateOf(Color(0xFFE6EDF3))
+    var muted by mutableStateOf(Color(0xFF8B949E))
+    var accent by mutableStateOf(Color(0xFF7FD48B))
+    /** Text on the accent color. */
+    var onAccent by mutableStateOf(Color(0xFF0E1116))
+    var blocked by mutableStateOf(Color(0xFFF0883E))
+    var error by mutableStateOf(Color(0xFFF85149))
+    var working by mutableStateOf(Color(0xFF58A6FF))
+    var done by mutableStateOf(Color(0xFF7FD48B))
+    var idle by mutableStateOf(Color(0xFF6E7681))
+    var termBg by mutableStateOf(Color(0xFF0E1116))
+    var roundness by mutableFloatStateOf(1f)
+    var panels by mutableFloatStateOf(1f)
+    var animations by mutableStateOf(true)
+    var uiFont by mutableStateOf<FontFamily>(FontFamily.Default)
+    var monoFont by mutableStateOf<FontFamily>(FontFamily.Monospace)
 }
+
+/** A corner radius scaled by the person's roundness setting. */
+fun rounded(dp: Int) = RoundedCornerShape((dp * Palette.roundness).dp)
 
 @Composable
 fun RebanhoTheme(content: @Composable () -> Unit) {
-    MaterialTheme(
-        colorScheme = darkColorScheme(
-            primary = Palette.accent,
-            onPrimary = Palette.bg,
-            secondary = Palette.working,
-            background = Palette.bg,
-            onBackground = Palette.text,
-            surface = Palette.surface,
-            onSurface = Palette.text,
-            surfaceVariant = Palette.surface2,
-            onSurfaceVariant = Palette.muted,
-            outline = Palette.line,
-            error = Palette.error,
-        ),
-    ) {
-        // Text without an explicit color reads light on the dark background.
-        CompositionLocalProvider(LocalContentColor provides Palette.text, content = content)
+    val look = Looks.state.value
+    val scheme = if (Palette.dark) darkColorScheme(
+        primary = Palette.accent, onPrimary = Palette.onAccent, secondary = Palette.working,
+        background = Palette.bg, onBackground = Palette.text, surface = Palette.surface.copy(alpha = 1f), onSurface = Palette.text,
+        surfaceVariant = Palette.surface2.copy(alpha = 1f), onSurfaceVariant = Palette.muted, outline = Palette.line, error = Palette.error,
+        surfaceContainerHigh = lerp(Palette.bg, Palette.text, 0.09f), surfaceContainerHighest = lerp(Palette.bg, Palette.text, 0.12f),
+    ) else lightColorScheme(
+        primary = Palette.accent, onPrimary = Palette.onAccent, secondary = Palette.working,
+        background = Palette.bg, onBackground = Palette.text, surface = Palette.surface.copy(alpha = 1f), onSurface = Palette.text,
+        surfaceVariant = Palette.surface2.copy(alpha = 1f), onSurfaceVariant = Palette.muted, outline = Palette.line, error = Palette.error,
+        surfaceContainerHigh = lerp(Palette.bg, Palette.text, 0.05f), surfaceContainerHighest = lerp(Palette.bg, Palette.text, 0.08f),
+    )
+    val base = MaterialTheme.typography
+    val font = Palette.uiFont
+    val type = remember(font) {
+        base.copy(
+            displayLarge = base.displayLarge.copy(fontFamily = font), displayMedium = base.displayMedium.copy(fontFamily = font),
+            displaySmall = base.displaySmall.copy(fontFamily = font), headlineLarge = base.headlineLarge.copy(fontFamily = font),
+            headlineMedium = base.headlineMedium.copy(fontFamily = font), headlineSmall = base.headlineSmall.copy(fontFamily = font),
+            titleLarge = base.titleLarge.copy(fontFamily = font), titleMedium = base.titleMedium.copy(fontFamily = font),
+            titleSmall = base.titleSmall.copy(fontFamily = font), bodyLarge = base.bodyLarge.copy(fontFamily = font),
+            bodyMedium = base.bodyMedium.copy(fontFamily = font), bodySmall = base.bodySmall.copy(fontFamily = font),
+            labelLarge = base.labelLarge.copy(fontFamily = font), labelMedium = base.labelMedium.copy(fontFamily = font),
+            labelSmall = base.labelSmall.copy(fontFamily = font),
+        )
+    }
+    val density = LocalDensity.current
+    val scaled = remember(density, look.uiScale, look.textScale) {
+        Density(density.density * look.uiScale, density.fontScale * look.textScale)
+    }
+    MaterialTheme(colorScheme = scheme, typography = type) {
+        // Text without an explicit color takes the theme's text color.
+        CompositionLocalProvider(
+            LocalContentColor provides Palette.text,
+            LocalDensity provides scaled,
+            LocalTextStyle provides LocalTextStyle.current.copy(fontFamily = font),
+            content = content,
+        )
     }
 }
 
@@ -96,7 +139,7 @@ fun statusLabel(t: Terminal): String = when (t.statusWord) {
 @Composable
 fun StatusDot(word: String?, size: Dp = 10.dp) {
     val color = statusColor(word)
-    val alpha = if (word == "working") {
+    val alpha = if (word == "working" && Palette.animations) {
         val pulse = rememberInfiniteTransition(label = "pulse")
         val a by pulse.animateFloat(0.35f, 1f, infiniteRepeatable(tween(700), RepeatMode.Reverse), label = "a")
         a
@@ -119,7 +162,8 @@ fun StatusChip(t: Terminal) {
     )
 }
 
-val Mono = FontFamily.Monospace
+/** The monospaced font chosen for the terminal (also used for keys and code in the UI). */
+val Mono: FontFamily get() = Palette.monoFont
 
 fun ago(ms: Long?): String {
     if (ms == null || ms <= 0) return ""

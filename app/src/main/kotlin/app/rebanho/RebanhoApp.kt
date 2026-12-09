@@ -37,6 +37,7 @@ class RebanhoApp : Application() {
         Security.insertProviderAt(BouncyCastleProvider(), 1)
         SshLink.preferBouncyCastle()
 
+        app.rebanho.ui.Looks.init(this)
         settings = Settings(this)
         repo = HerdrRepository(settings, scope)
         createChannels()

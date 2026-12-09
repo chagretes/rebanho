@@ -34,6 +34,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -41,6 +42,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -70,6 +72,7 @@ class MainActivity : ComponentActivity() {
     private var editingMod by mutableStateOf<String?>(null)
     private var showDashboardNarrow by mutableStateOf(true)
     private var showSetup by mutableStateOf(false)
+    private var showAppearance by mutableStateOf(false)
     private var paletteOpen by mutableStateOf(false)
     private var padHelp by mutableStateOf(false)
     private var padCursor by mutableStateOf<String?>(null)
@@ -101,7 +104,7 @@ class MainActivity : ComponentActivity() {
         }, null)
         handleIntent(intent)
 
-        setContent { RebanhoTheme { Root() } }
+        setContent { RebanhoTheme { AppBackdrop { Root() } } }
     }
 
     override fun onNewIntent(intent: Intent) {
@@ -155,7 +158,7 @@ class MainActivity : ComponentActivity() {
         }
     }
 
-    private val terminalOnScreen get() = selected != null && openMod == null && (wide || !showDashboardNarrow) && !showSetup
+    private val terminalOnScreen get() = selected != null && openMod == null && (wide || !showDashboardNarrow) && !showSetup && !showAppearance
 
     // ---- gamepad ----
 
@@ -231,7 +234,7 @@ class MainActivity : ComponentActivity() {
     private var dashboardFocus by mutableStateOf(false)
 
     private fun dashboardActive(): Boolean =
-        !showSetup && ((!wide && (showDashboardNarrow || selected == null)) || (wide && (dashboardFocus || selected == null)))
+        !showSetup && !showAppearance && ((!wide && (showDashboardNarrow || selected == null)) || (wide && (dashboardFocus || selected == null)))
 
     /** The gamepad walks the spaces tree, or the agents list when the tree is hidden. */
     private fun padOrder() = app.repo.fleet.value.let { if (showSpaces) it.ordered else it.agents }
@@ -286,6 +289,22 @@ class MainActivity : ComponentActivity() {
         var photoUri by remember { mutableStateOf<Uri?>(null) }
         val takePhoto = rememberLauncherForActivityResult(ActivityResultContracts.TakePicture()) { ok -> if (ok) pendingImage = photoUri }
 
+        // Light themes need dark status and navigation bar icons.
+        val dark = Palette.dark
+        val barColor = Palette.bg.toArgb()
+        SideEffect {
+            window.statusBarColor = barColor
+            window.navigationBarColor = barColor
+            WindowCompat.getInsetsController(window, window.decorView).apply {
+                isAppearanceLightStatusBars = !dark
+                isAppearanceLightNavigationBars = !dark
+            }
+        }
+        if (showAppearance) {
+            AppearanceScreen(onBack = { showAppearance = false })
+            BackHandler { showAppearance = false }
+            return
+        }
         if (link is LinkState.NotConfigured || showSetup) {
             SetupScreen(onBack = if (link is LinkState.NotConfigured) null else ({ showSetup = false }))
             BackHandler(enabled = showSetup) { showSetup = false }
@@ -294,7 +313,7 @@ class MainActivity : ComponentActivity() {
 
         val current: Terminal? = fleet.find(selected)
 
-        BoxWithConstraints(Modifier.fillMaxSize().background(Palette.bg)) {
+        BoxWithConstraints(Modifier.fillMaxSize()) {
             wide = maxWidth >= 700.dp
             val compact = maxHeight < 500.dp
             val listWidth = if (maxWidth > 1100.dp) 360.dp else 300.dp
@@ -315,6 +334,7 @@ class MainActivity : ComponentActivity() {
                             app.scope.launch(Dispatchers.IO) { runCatching { api.interrupt(t.address) } }
                         },
                         onSettings = { showSetup = true },
+                        onAppearance = { showAppearance = true },
                         onShowPadHelp = { padHelp = true },
                         mods = mods,
                         openMod = openMod,
@@ -452,7 +472,7 @@ private fun PadHelp(onClose: () -> Unit) {
                     }
                 }
                 Spacer(Modifier.height(6.dp))
-                Text("Qualquer botão fecha este aviso.", color = Palette.muted, fontSize = 12.sp, modifier = Modifier.clip(RoundedCornerShape(4.dp)))
+                Text("Qualquer botão fecha este aviso.", color = Palette.muted, fontSize = 12.sp, modifier = Modifier.clip(rounded(4)))
             }
         },
         confirmButton = { TextButton(onClick = onClose) { Text("Entendi") } },

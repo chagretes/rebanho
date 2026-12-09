@@ -53,6 +53,7 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
@@ -221,7 +222,8 @@ fun TerminalPane(
         app.settings.countKeyUse(profile.id, key.id)
     }
 
-    Column(Modifier.fillMaxSize().background(Palette.bg)) {
+    val look = Looks.state.value
+    Column(Modifier.fillMaxSize()) {
         if (!immersive || compact.not()) {
             TopBar(
                 terminal, profile, compact, immersive, sending, onBack, onToggleImmersive,
@@ -251,11 +253,11 @@ fun TerminalPane(
                     TerminalView(ctx, null).apply {
                         setTerminalViewClient(client)
                         setTextSize(fontSize)
-                        setTypeface(Typeface.MONOSPACE)
+                        setTypeface(Looks.typeface())
                         isFocusable = true
                         isFocusableInTouchMode = true
                         keepScreenOn = true
-                        setBackgroundColor(android.graphics.Color.parseColor("#0E1116"))
+                        setBackgroundColor(Palette.termBg.copy(alpha = look.termOpacity).toArgb())
                         client.view = this
                         handle.view = this
                     }
@@ -266,6 +268,16 @@ fun TerminalPane(
                         v.requestFocus()
                     }
                     v.setTextSize(fontSize)
+                    // The look: background (see-through over the app's backdrop), font, colors, cursor.
+                    v.setBackgroundColor(Palette.termBg.copy(alpha = look.termOpacity).toArgb())
+                    v.setTypeface(Looks.typeface(look.font))
+                    v.currentSession?.emulator?.let { emu ->
+                        emu.mColors.reset()
+                        emu.setCursorStyle()
+                    }
+                    v.setTerminalCursorBlinkerRate(if (look.cursorBlink) 600 else 0)
+                    v.setTerminalCursorBlinkerState(look.cursorBlink, true)
+                    v.invalidate()
                 },
                 modifier = Modifier.fillMaxSize().padding(horizontal = 4.dp).focusRequester(focus),
             )
@@ -352,7 +364,7 @@ private fun EndedBanner(text: String) {
     Box(Modifier.fillMaxSize().padding(12.dp), contentAlignment = Alignment.BottomCenter) {
         Text(
             text, color = Palette.text,
-            modifier = Modifier.clip(RoundedCornerShape(8.dp)).background(Palette.surface3).padding(horizontal = 14.dp, vertical = 8.dp),
+            modifier = Modifier.clip(rounded(8)).background(Palette.surface3).padding(horizontal = 14.dp, vertical = 8.dp),
         )
     }
 }
@@ -371,7 +383,7 @@ private fun KeyBar(
     onPress: (SmartKey) -> Unit,
 ) {
     @Suppress("UNUSED_EXPRESSION") modsVersion // recompose on modifier change
-    val keyHeight = if (compact) 38.dp else 44.dp
+    val keyHeight = (if (compact) Looks.state.value.keyHeight * 0.86f else Looks.state.value.keyHeight.toFloat()).dp
     Column(Modifier.fillMaxWidth().background(Palette.surface).padding(vertical = 3.dp)) {
         if (!compact) {
             Row(Modifier.fillMaxWidth().padding(horizontal = 3.dp), horizontalArrangement = Arrangement.spacedBy(3.dp)) {
@@ -413,7 +425,7 @@ private fun Key(k: SmartKey, height: androidx.compose.ui.unit.Dp, modifier: Modi
     Box(
         modifier
             .height(height)
-            .clip(RoundedCornerShape(7.dp))
+            .clip(rounded(7))
             .background(bg)
             .pointerInput(k.id) {
                 detectTapGestures(onPress = {
@@ -440,10 +452,10 @@ private fun ModKey(label: String, mode: Modifiers.Mode, height: androidx.compose
     val (bg, fg) = when (mode) {
         Modifiers.Mode.OFF -> Palette.surface2 to Palette.text
         Modifiers.Mode.ONCE -> Palette.accent.copy(alpha = 0.35f) to Palette.text
-        Modifiers.Mode.LOCKED -> Palette.accent to Palette.bg
+        Modifiers.Mode.LOCKED -> Palette.accent to Palette.onAccent
     }
     Box(
-        modifier.height(height).clip(RoundedCornerShape(7.dp)).background(bg)
+        modifier.height(height).clip(rounded(7)).background(bg)
             .pointerInput(Unit) { detectTapGestures(onTap = { onTap() }) }
             .padding(horizontal = 4.dp),
         contentAlignment = Alignment.Center,
@@ -486,7 +498,7 @@ private fun ShortcutPalette(keys: List<SmartKey>, onPress: (SmartKey) -> Unit, o
         contentAlignment = Alignment.Center,
     ) {
         Column(
-            Modifier.widthIn(max = 720.dp).padding(16.dp).clip(RoundedCornerShape(14.dp)).background(Palette.surface).padding(14.dp)
+            Modifier.widthIn(max = 720.dp).padding(16.dp).clip(rounded(14)).background(Palette.surface).padding(14.dp)
         ) {
             Text("Atalhos", fontWeight = FontWeight.SemiBold)
             Text("D-pad escolhe · A envia · B ou Start fecha", color = Palette.muted, fontSize = 12.sp)
@@ -503,9 +515,9 @@ private fun ShortcutPalette(keys: List<SmartKey>, onPress: (SmartKey) -> Unit, o
                         Modifier
                             .width(150.dp)
                             .heightIn(min = 56.dp)
-                            .clip(RoundedCornerShape(10.dp))
+                            .clip(rounded(10))
                             .background(if (k.emphasis) Palette.blocked.copy(alpha = 0.2f) else Palette.surface2)
-                            .then(if (focused) Modifier.border(2.dp, Palette.accent, RoundedCornerShape(10.dp)) else Modifier)
+                            .then(if (focused) Modifier.border(2.dp, Palette.accent, rounded(10)) else Modifier)
                             .pointerInput(k.id) { detectTapGestures { onPress(k); onClose() } }
                             .padding(10.dp),
                     ) {

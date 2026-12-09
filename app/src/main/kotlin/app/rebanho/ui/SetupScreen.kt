@@ -72,7 +72,6 @@ fun SetupScreen(onBack: (() -> Unit)?) {
     Column(
         Modifier
             .fillMaxSize()
-            .background(Palette.bg)
             .safeDrawingPadding()
             .imePadding()
             .verticalScroll(rememberScrollState())
@@ -103,7 +102,7 @@ fun SetupScreen(onBack: (() -> Unit)?) {
                         fontSize = 12.sp,
                         modifier = Modifier
                             .fillMaxWidth()
-                            .clip(RoundedCornerShape(8.dp))
+                            .clip(rounded(8))
                             .background(Palette.surface2)
                             .padding(10.dp),
                     )
@@ -188,13 +187,13 @@ private fun Step(n: String, title: String, content: @Composable () -> Unit) {
     Column(
         Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(12.dp))
+            .clip(rounded(12))
             .background(Palette.surface)
             .padding(14.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(n, color = Palette.bg, fontWeight = FontWeight.Bold, modifier = Modifier.clip(RoundedCornerShape(50)).background(Palette.accent).padding(horizontal = 9.dp, vertical = 2.dp))
+            Text(n, color = Palette.onAccent, fontWeight = FontWeight.Bold, modifier = Modifier.clip(RoundedCornerShape(50)).background(Palette.accent).padding(horizontal = 9.dp, vertical = 2.dp))
             Spacer(Modifier.padding(5.dp))
             Text(title, fontWeight = FontWeight.SemiBold)
         }

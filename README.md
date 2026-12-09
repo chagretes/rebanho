@@ -28,6 +28,11 @@ terminais rodam num emulador nativo, com atalhos para o que mais se usa com agen
   Start atalhos · Select painel.
 - **Mods do celular:** telas que você (ou um agente) escreve em qualquer linguagem e que rodam no
   Mac. Veja abaixo.
+- **Aparência** (ícone de paleta no painel): 17 temas (Dracula, Nord, Tokyo Night, Catppuccin,
+  Gruvbox, Solarized…), cor de destaque livre, fundo de cor, degradê, aurora, padrão (inclusive
+  ovelhinhas) ou foto com desfoque, painéis translúcidos, fonte e cores do terminal, cursor,
+  arredondamento, tamanho da interface e do texto, e cores avulsas de cada estado. Tudo muda ao
+  vivo, tem um botão "surpreenda-me", e o tema vira um código para mandar a outra pessoa.
 
 ## Primeiro uso
 
@@ -85,3 +90,8 @@ Android 9 (API 28) ou mais novo.
 
 [Apache 2.0](LICENSE). O emulador em `terminal/` vem do Termux, também Apache 2.0; veja
 [`terminal/NOTICE.md`](terminal/NOTICE.md).
+
+As fontes do terminal em `app/src/main/assets/fonts/` (JetBrains Mono, Fira Code, IBM Plex Mono,
+Source Code Pro, Space Mono, Victor Mono, Martian Mono) estão sob a
+[SIL Open Font License 1.1](https://openfontlicense.org); a licença de cada uma está ao lado do
+arquivo (`*.OFL.txt`).

@@ -186,7 +186,7 @@ fun ModScreen(
         }
     }
 
-    Column(Modifier.fillMaxSize().background(Palette.bg)) {
+    Column(Modifier.fillMaxSize()) {
         // Header: back, icon and title, refresh.
         Row(
             Modifier.fillMaxWidth().background(Palette.surface).padding(horizontal = 4.dp, vertical = 6.dp),
@@ -227,10 +227,10 @@ fun ModScreen(
                     val count = t.str("count")
                     Text(
                         (t.str("title") ?: id) + if (count != null) "  $count" else "",
-                        color = if (on) Palette.bg else Palette.text,
+                        color = if (on) Palette.onAccent else Palette.text,
                         fontSize = 14.sp,
                         fontWeight = if (on) FontWeight.SemiBold else FontWeight.Normal,
-                        modifier = Modifier.clip(RoundedCornerShape(16.dp))
+                        modifier = Modifier.clip(rounded(16))
                             .background(if (on) Palette.accent else Palette.surface2)
                             .clickable(enabled = !on) { tab = id; call(null) }
                             .padding(horizontal = 14.dp, vertical = 8.dp),
@@ -339,7 +339,7 @@ private fun ModItem(item: JsonObject, onAction: (JsonObject) -> Unit) {
     val tap = item.obj("tap")
     Column(
         Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 4.dp)
-            .clip(RoundedCornerShape(10.dp))
+            .clip(rounded(10))
             .background(Palette.surface)
             .then(if (tap != null) Modifier.clickable { onAction(tap) } else Modifier)
             .padding(horizontal = 14.dp, vertical = 10.dp),
@@ -354,7 +354,7 @@ private fun ModItem(item: JsonObject, onAction: (JsonObject) -> Unit) {
                 val c = tone(badge.str("tone"))
                 Text(
                     badge.str("text") ?: "", color = c, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, maxLines = 1,
-                    modifier = Modifier.padding(start = 8.dp).clip(RoundedCornerShape(10.dp)).background(c.copy(alpha = 0.15f))
+                    modifier = Modifier.padding(start = 8.dp).clip(rounded(10)).background(c.copy(alpha = 0.15f))
                         .padding(horizontal = 8.dp, vertical = 3.dp),
                 )
             }
@@ -369,9 +369,9 @@ private fun ModItem(item: JsonObject, onAction: (JsonObject) -> Unit) {
                     val primary = a.str("tone") == "primary"
                     Text(
                         a.str("title") ?: "?",
-                        color = if (primary) Palette.bg else Palette.text,
+                        color = if (primary) Palette.onAccent else Palette.text,
                         fontSize = 13.sp,
-                        modifier = Modifier.clip(RoundedCornerShape(8.dp))
+                        modifier = Modifier.clip(rounded(8))
                             .background(if (primary) Palette.accent else Palette.surface3)
                             .clickable { onAction(action) }
                             .padding(horizontal = 12.dp, vertical = 8.dp),

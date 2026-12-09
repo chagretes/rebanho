@@ -34,6 +34,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ExpandLess
 import androidx.compose.material.icons.filled.ExpandMore
+import androidx.compose.material.icons.filled.Palette
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.SportsEsports
 import androidx.compose.material3.DropdownMenu
@@ -95,6 +96,7 @@ fun DashboardScreen(
     onOpen: (Terminal) -> Unit,
     onInterrupt: (Terminal) -> Unit,
     onSettings: () -> Unit,
+    onAppearance: () -> Unit = {},
     onShowPadHelp: () -> Unit,
     mods: List<app.rebanho.mods.ModInfo> = emptyList(),
     openMod: String? = null,
@@ -132,7 +134,7 @@ fun DashboardScreen(
         }
     }
 
-    Column(Modifier.fillMaxSize().background(Palette.bg)) {
+    Column(Modifier.fillMaxSize()) {
         Row(
             Modifier.fillMaxWidth().padding(start = 16.dp, end = 4.dp, top = if (compact) 2.dp else 8.dp, bottom = if (compact) 0.dp else 4.dp),
             verticalAlignment = Alignment.CenterVertically,
@@ -149,6 +151,7 @@ fun DashboardScreen(
                 }
             }
             if (gamepadConnected) IconButton(onClick = onShowPadHelp) { Icon(Icons.Default.SportsEsports, "controle", tint = Palette.accent) }
+            IconButton(onClick = onAppearance) { Icon(Icons.Default.Palette, "aparência", tint = Palette.muted) }
             IconButton(onClick = onSettings) { Icon(Icons.Default.Settings, "configurações", tint = Palette.muted) }
         }
         if (!compact) Summary(fleet)
@@ -302,7 +305,7 @@ private fun ModsBar(mods: List<app.rebanho.mods.ModInfo>, open: String?, compact
         mods.forEach { m ->
             val on = m.name == open
             Row(
-                Modifier.clip(RoundedCornerShape(10.dp))
+                Modifier.clip(rounded(10))
                     .background(if (on) Palette.accent.copy(alpha = 0.2f) else Palette.surface2)
                     .clickable { onOpen(m) }
                     .padding(horizontal = 12.dp, vertical = if (compact) 5.dp else 8.dp),
@@ -315,7 +318,7 @@ private fun ModsBar(mods: List<app.rebanho.mods.ModInfo>, open: String?, compact
         }
         Text(
             if (mods.isEmpty()) "＋ Novo mod" else "＋", color = Palette.muted, fontSize = 14.sp, maxLines = 1, softWrap = false,
-            modifier = Modifier.clip(RoundedCornerShape(10.dp)).border(1.dp, Palette.line, RoundedCornerShape(10.dp))
+            modifier = Modifier.clip(rounded(10)).border(1.dp, Palette.line, rounded(10))
                 .clickable { onNew() }.padding(horizontal = 14.dp, vertical = if (compact) 5.dp else 8.dp),
         )
     }
@@ -344,7 +347,7 @@ private fun SpaceHeader(h: Row_.Header, collapsed: Boolean, onToggle: () -> Unit
             if (h.subtitle.isNotBlank()) Text(h.subtitle, color = Palette.muted, fontSize = 11.sp, fontFamily = Mono, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
         if (h.attention > 0 && h.spaceId != "_attention") {
-            Text("${h.attention}", color = Palette.bg, fontSize = 11.sp, fontWeight = FontWeight.Bold,
+            Text("${h.attention}", color = if (Palette.blocked.isLight()) Color(0xFF0E1116) else Color.White, fontSize = 11.sp, fontWeight = FontWeight.Bold,
                 modifier = Modifier.clip(RoundedCornerShape(50)).background(Palette.blocked).padding(horizontal = 7.dp, vertical = 1.dp))
             Spacer(Modifier.width(6.dp))
         }
@@ -367,9 +370,9 @@ private fun TerminalRow(t: Terminal, selected: Boolean, padCursor: Boolean, onOp
             Modifier
                 .fillMaxWidth()
                 .padding(horizontal = 10.dp, vertical = if (dense) 2.dp else 3.dp)
-                .clip(RoundedCornerShape(10.dp))
+                .clip(rounded(10))
                 .background(bg)
-                .then(if (padCursor) Modifier.border(2.dp, Palette.accent, RoundedCornerShape(10.dp)) else Modifier)
+                .then(if (padCursor) Modifier.border(2.dp, Palette.accent, rounded(10)) else Modifier)
                 .combinedClickable(onClick = onOpen, onLongClick = { menu = true })
                 .padding(horizontal = 12.dp, vertical = if (dense) 6.dp else 9.dp),
             verticalAlignment = Alignment.CenterVertically,
