@@ -1,0 +1,87 @@
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="art/logo.svg">
+    <img alt="rebanho" src="art/logo-light.svg" width="440">
+  </picture>
+</p>
+
+<p align="center">Cliente Android nativo para o <a href="https://github.com/herdrdev/herdr">herdr</a>: seus terminais e agentes do Mac, no celular.</p>
+
+---
+
+O Rebanho conversa direto com o herdr-core do seu computador pelo SSH (`hc connect`) e mostra
+spaces, terminais e agentes num painel pensado para telas altas como a do Galaxy Note 8. Os
+terminais rodam num emulador nativo, com atalhos para o que mais se usa com agentes.
+
+## O que ele faz
+
+- **Painel com spaces e agentes** lado a lado com o terminal (divisória ajustável), com o estado
+  de cada agente: trabalhando, pedindo permissão, terminado.
+- **Terminal nativo** com barra de atalhos: Ctrl, Alt, Esc, Tab, setas, e as respostas
+  comuns de permissão dos agentes (sim, sempre, não) quando eles pedem.
+- **Mandar imagens** da galeria ou da câmera para o terminal.
+- **Links e imagens:** tocar num link abre o navegador; tocar no caminho de uma imagem
+  (`~/Desktop/tela.png`, `./out/grafico.png`) abre a imagem do Mac em tela cheia, com zoom e
+  compartilhamento.
+- **Controle (gamepad):** A Enter · B Esc · X Tab · Y ⇧Tab · direcional/analógico setas ·
+  L1/R1 terminal anterior/próximo · L2/R2 rolar · L3 Ctrl+C · R3 voltar ao fim ·
+  Start atalhos · Select painel.
+- **Mods do celular:** telas que você (ou um agente) escreve em qualquer linguagem e que rodam no
+  Mac. Veja abaixo.
+
+## Primeiro uso
+
+1. No Mac: instale o [herdr](https://github.com/herdrdev/herdr) (o comando `hc` precisa
+   existir) e ligue o **Login Remoto** em Ajustes do Sistema › Geral › Compartilhamento.
+2. No app: informe o host (IP, `nome.local` ou endereço do Tailscale), a porta e o usuário.
+3. O app gera uma chave SSH só dele. Cole a linha mostrada no fim de `~/.ssh/authorized_keys`
+   no Mac (o botão Copiar/Compartilhar ajuda).
+4. Na primeira conexão, confirme a impressão digital da chave do Mac. Se ela mudar depois, o
+   app avisa antes de conectar.
+
+A chave privada fica no armazenamento do app, fora de backups. O app não fala com nenhum servidor
+além do seu computador.
+
+## Mods do celular
+
+Cada mod é uma pasta em `~/.config/herdr-app/mobile/<nome>/` com um `mod.json` e um programa. O
+app roda o programa pelo SSH, manda o pedido em JSON no stdin, e o programa responde a tela
+inteira em JSON: seções, cartões, badges, abas e botões. O app desenha tudo com os próprios
+componentes. Não há HTML nem código de interface.
+
+- **＋ Novo mod** no painel: na primeira vez, o app prepara a pasta no Mac com o guia
+  (`AGENTS.md`) e um mod de exemplo. Depois, descreva o que quer e escolha **Criar com agente**: o
+  app abre `claude`, `codex` ou `gemini` (o que estiver instalado) num terminal na pasta dos mods,
+  com a tarefa escrita. Você acompanha pelo celular, e o mod aparece quando fica pronto.
+- **✎** dentro de um mod pede uma mudança do mesmo jeito.
+- O formato completo está em [`app/src/main/assets/modkit/AGENTS.md`](app/src/main/assets/modkit/AGENTS.md);
+  o exemplo em [`modkit/exemplo/`](app/src/main/assets/modkit/exemplo/) usa todas as partes.
+
+Os mods do celular são independentes dos mods do herdr desktop. Um mod pode existir só no
+celular, ou reaproveitar um script de um mod do desktop.
+
+## Compilar
+
+Requisitos: JDK 17 e o Android SDK (`local.properties` com `sdk.dir`, ou `ANDROID_HOME`).
+
+```sh
+./gradlew :app:assembleDebug          # app/build/outputs/apk/debug/app-debug.apk
+./gradlew :protocol:test -PnoHc       # testes que não precisam de um herdr local
+./gradlew :protocol:test              # inclui integração com o hc deste computador
+```
+
+Android 9 (API 28) ou mais novo.
+
+## Estrutura
+
+| Módulo | O quê |
+|---|---|
+| `protocol/` | JSON-RPC do herdr-core, SSH (JSch), modelos, detecção de links e imagens. Kotlin puro, testável na JVM. |
+| `terminal/` | Emulador de terminal do [Termux](https://github.com/termux/termux-app) (Apache 2.0), com pequenas mudanças. |
+| `app/` | Interface em Jetpack Compose: painel, terminal, visualizador de imagens, mods, controle. |
+| `art/` | Ícone e logo, desenhados por `art/brand.py`, que também gera o ícone do Android. |
+
+## Licença
+
+[Apache 2.0](LICENSE). O emulador em `terminal/` vem do Termux, também Apache 2.0; veja
+[`terminal/NOTICE.md`](terminal/NOTICE.md).
