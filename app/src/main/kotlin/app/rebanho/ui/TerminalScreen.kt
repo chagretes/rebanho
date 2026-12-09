@@ -49,6 +49,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -117,8 +118,32 @@ fun TerminalPane(
     var imageMenu by remember { mutableStateOf(false) }
     val focus = remember { FocusRequester() }
 
+    // An image path tapped in the terminal, shown full screen (read from the Mac over SSH).
+    var viewing by remember { mutableStateOf<String?>(null) }
     val client = remember {
-        TermClient(context, modifiers, onFontSize = { fontSize = it; app.settings.fontSize = it }, fontSize = { fontSize })
+        TermClient(
+            context, modifiers, onFontSize = { fontSize = it; app.settings.fontSize = it }, fontSize = { fontSize },
+            onOpenImage = { viewing = it },
+        )
+    }
+    val currentTerminal by rememberUpdatedState(terminal)
+    val currentConnection by rememberUpdatedState(connection)
+    viewing?.let { tapped ->
+        // Relative paths are from the folder the program is in (Claude Code's cwd, say).
+        val folder = currentTerminal.foreground?.cwd?.ifBlank { null } ?: currentTerminal.cwd
+        val path = when {
+            tapped.startsWith("/") || tapped.startsWith("~/") -> tapped
+            folder.isBlank() -> tapped
+            else -> folder.trimEnd('/') + "/" + tapped.removePrefix("./")
+        }
+        ImageViewer(
+            path = path,
+            load = {
+                val ssh = currentConnection?.ssh ?: throw java.io.IOException("sem conexão com o Mac")
+                ssh.readFile(path)
+            },
+            onClose = { viewing = null },
+        )
     }
 
     // A new emulator per (terminal, connection): the core's first paint redraws the screen.

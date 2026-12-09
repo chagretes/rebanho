@@ -81,7 +81,8 @@ private fun agentPriority(state: String?) = when (state) {
 }
 
 /** A connection generation: attach streams opened on it die with it. */
-class Connection(val generation: Int, val api: HcApi, val coreName: String)
+/** [ssh] also reads files on the Mac (images tapped in a terminal). */
+class Connection(val generation: Int, val api: HcApi, val coreName: String, val ssh: SshLink)
 
 class HerdrRepository(private val settings: Settings, private val scope: CoroutineScope) {
     private val _link = MutableStateFlow<LinkState>(if (settings.host.isComplete) LinkState.Idle else LinkState.NotConfigured)
@@ -191,7 +192,7 @@ class HerdrRepository(private val settings: Settings, private val scope: Corouti
             publish(fleet, layout)
 
             generation++
-            _connection.value = Connection(generation, api, hello.core.name)
+            _connection.value = Connection(generation, api, hello.core.name, ssh)
             _link.value = LinkState.Connected(hello.core.name)
 
             var layoutJob: Job? = null

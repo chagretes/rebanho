@@ -48,6 +48,8 @@ class TermClient(
     private val modifiers: Modifiers,
     private val onFontSize: (Int) -> Unit,
     private val fontSize: () -> Int,
+    /** A tapped image path on the Mac (absolute, ~/ or relative to the terminal's folder). */
+    private val onOpenImage: (String) -> Unit = {},
 ) : TerminalSessionClient, TerminalViewClient {
     var view: TerminalView? = null
     private var scaleAccum = 1f
@@ -93,6 +95,8 @@ class TermClient(
         }
         // A link under the finger opens in the phone's browser, like the official app.
         linkAt(v, e)?.let { if (openLink(it)) return }
+        // An image path (a screenshot an agent saved, say) opens in a viewer, read from the Mac.
+        imagePathAt(v, e)?.let { onOpenImage(it); return }
         v.requestFocus()
         context.getSystemService(InputMethodManager::class.java).showSoftInput(v, InputMethodManager.SHOW_IMPLICIT)
     }
@@ -102,6 +106,17 @@ class TermClient(
         val screen = v.mEmulator?.screen ?: return null
         val (col, row) = v.getColumnAndRow(e, true).let { it[0] to it[1] }
         screen.getLinkAt(row, col)?.let { return it }
+        return logicalLine(v, row) { rows, index -> LinkFinder.at(rows, index, col) }
+    }
+
+    private fun imagePathAt(v: TerminalView, e: MotionEvent): String? {
+        val (col, row) = v.getColumnAndRow(e, true).let { it[0] to it[1] }
+        return logicalLine(v, row) { rows, index -> LinkFinder.imagePathAt(rows, index, col) }
+    }
+
+    /** The screen rows of the logical line holding [row], and the index of [row] among them. */
+    private fun <T> logicalLine(v: TerminalView, row: Int, find: (List<String>, Int) -> T?): T? {
+        val screen = v.mEmulator?.screen ?: return null
         // A row continues into the next when the emulator wrapped it, or when it is full to the last
         // column: herdr's first paint sends wrapped lines as separate rows, without the wrap mark.
         fun continues(r: Int) = screen.getLineWrap(r) || screen.getRowText(r).lastOrNull()?.let { it != ' ' } == true
@@ -112,7 +127,7 @@ class TermClient(
         var last = row
         while (last < bottom && continues(last) && last - first < 40) last++
         val rows = (first..last).map { screen.getRowText(it) }
-        return LinkFinder.at(rows, row - first, col)
+        return find(rows, row - first)
     }
 
     /** Web links go to the browser; a file:// link points at the Mac, so its path is copied instead. */
@@ -120,6 +135,10 @@ class TermClient(
         val uri = Uri.parse(url)
         if (uri.scheme == "file") {
             val path = uri.path ?: return false
+            if (LinkFinder.isImagePath(path)) {
+                onOpenImage(path)
+                return true
+            }
             context.getSystemService(ClipboardManager::class.java).setPrimaryClip(ClipData.newPlainText("caminho", path))
             Toast.makeText(context, "Arquivo do Mac: caminho copiado", Toast.LENGTH_SHORT).show()
             return true

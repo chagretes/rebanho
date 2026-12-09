@@ -92,4 +92,18 @@ class LinkFinderTest {
         kotlin.test.assertEquals("https://en.wikipedia.org/wiki/Foo_(bar)", LinkFinder.at(listOf("(https://en.wikipedia.org/wiki/Foo_(bar))"), 0, 5))
         kotlin.test.assertEquals("https://www.example.com", LinkFinder.at(listOf("em www.example.com."), 0, 5))
     }
+
+    @Test
+    fun findsImagePaths() {
+        val row = "O arquivo é ~/Codes/rebanho/.devtest/i5.png. Pronto"
+        kotlin.test.assertEquals("~/Codes/rebanho/.devtest/i5.png", LinkFinder.imagePathAt(listOf(row), 0, 20))
+        kotlin.test.assertNull(LinkFinder.imagePathAt(listOf(row), 0, 48))
+        kotlin.test.assertEquals("1.png", LinkFinder.imagePathAt(listOf("shots/Tela 1.png"), 0, 13))
+        kotlin.test.assertEquals("/tmp/a.JPG", LinkFinder.imagePathAt(listOf("(/tmp/a.JPG)"), 0, 3))
+        kotlin.test.assertNull(LinkFinder.imagePathAt(listOf("arquivo.pngx"), 0, 3))
+        val wrapped = listOf("ver /Users/x/scr", "een.png agora   ")
+        kotlin.test.assertEquals("/Users/x/screen.png", LinkFinder.imagePathAt(wrapped, 1, 2))
+        kotlin.test.assertTrue(LinkFinder.isImagePath("/a/b.HEIC"))
+        kotlin.test.assertFalse(LinkFinder.isImagePath("/a/b.txt"))
+    }
 }

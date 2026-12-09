@@ -134,6 +134,42 @@ class SshLink(
         }
     }
 
+    /**
+     * Reads a file on the Mac over its own exec channel (`cat`), up to [maxBytes]. A path starting
+     * with `~/` is taken from the home folder; anything else is used as given (absolute).
+     */
+    fun readFile(path: String, maxBytes: Int = 40 * 1024 * 1024): ByteArray {
+        val s = session ?: throw java.io.IOException("sem conexão")
+        fun quote(p: String) = "'" + p.replace("'", "'\\''") + "'"
+        val target = if (path.startsWith("~/")) "\"\$HOME\"/" + quote(path.removePrefix("~/")) else quote(path)
+        val ch = s.openChannel("exec") as ChannelExec
+        ch.setCommand("cat -- $target")
+        val err = java.io.ByteArrayOutputStream()
+        ch.setErrStream(err, true)
+        val input = ch.inputStream
+        ch.connect(10_000)
+        try {
+            val out = java.io.ByteArrayOutputStream()
+            val buf = ByteArray(64 * 1024)
+            while (true) {
+                val n = input.read(buf)
+                if (n < 0) break
+                out.write(buf, 0, n)
+                if (out.size() > maxBytes) throw java.io.IOException("arquivo grande demais")
+            }
+            // The exit status arrives just after the output ends.
+            var waited = 0
+            while (!ch.isClosed && waited < 2000) { Thread.sleep(20); waited += 20 }
+            if (ch.exitStatus != 0) {
+                val msg = err.toString(Charsets.UTF_8.name()).trim().substringAfter("cat: ").ifBlank { "não deu para ler" }
+                throw java.io.IOException(msg)
+            }
+            return out.toByteArray()
+        } finally {
+            ch.disconnect()
+        }
+    }
+
     fun close() {
         runCatching { session?.disconnect() }
         session = null
