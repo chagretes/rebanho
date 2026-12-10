@@ -115,6 +115,20 @@ Requirements: JDK 17 and the Android SDK (`local.properties` with `sdk.dir`, or 
 
 Android 9 (API 28) or newer.
 
+## iOS (preview)
+
+`ios/` holds a native SwiftUI version with the same setup, dashboard and terminal
+(SwiftTerm over swift-nio-ssh). It has no mods, notifications or themes yet, and iOS
+drops the connection when the app leaves the screen. To build it you need Xcode 26 and
+[xcodegen](https://github.com/yonaskolb/XcodeGen):
+
+```sh
+cd ios
+python3 scripts/strings.py   # texts come from the Android strings
+xcodegen generate
+open Rebanho.xcodeproj
+```
+
 ## Layout
 
 | Module | What |

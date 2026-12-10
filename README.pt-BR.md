@@ -119,6 +119,20 @@ Requisitos: JDK 17 e o Android SDK (`local.properties` com `sdk.dir`, ou `ANDROI
 Android 9 (API 28) ou mais novo. O build de release sai sem assinatura e é reproduzível: tem os
 mesmos bytes do APK publicado, tirando a assinatura.
 
+## iOS (prévia)
+
+`ios/` tem uma versão nativa em SwiftUI com a mesma configuração, painel e terminal
+(SwiftTerm sobre swift-nio-ssh). Ainda não tem mods, notificações nem temas, e o iOS
+derruba a conexão quando o app sai da tela. Para compilar, precisa do Xcode 26 e do
+[xcodegen](https://github.com/yonaskolb/XcodeGen):
+
+```sh
+cd ios
+python3 scripts/strings.py   # os textos vêm das strings do Android
+xcodegen generate
+open Rebanho.xcodeproj
+```
+
 ## Estrutura
 
 | Módulo | O quê |
