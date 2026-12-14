@@ -44,18 +44,32 @@ class RebanhoApp : Application() {
         createChannels()
 
         val notifier = Notifier(this)
-        scope.launch { repo.statusChanges.collect { if (!inForeground) notifier.onStatusChange(it) } }
+        scope.launch {
+            repo.statusChanges.collect { c ->
+                if (!inForeground) notifier.onStatusChange(c.change, c.machine.key(c.change.terminal), c.machine.label.takeIf { settings.servers.size > 1 })
+            }
+        }
+
+        // The network came back (Wi-Fi joined, VPN up): don't wait out the backoff.
+        runCatching {
+            getSystemService(android.net.ConnectivityManager::class.java).registerDefaultNetworkCallback(object : android.net.ConnectivityManager.NetworkCallback() {
+                override fun onAvailable(network: android.net.Network) {
+                    scope.launch { if (inForeground) repo.retryNow() }
+                }
+            })
+        }
 
         ProcessLifecycleOwner.get().lifecycle.addObserver(object : DefaultLifecycleObserver {
             override fun onStart(owner: LifecycleOwner) {
                 inForeground = true
-                repo.start()
+                // Back on screen: every computer tries again now, the ones that gave up too.
+                repo.retryNow()
                 notifier.clearAll()
             }
 
             override fun onStop(owner: LifecycleOwner) {
                 inForeground = false
-                if (settings.keepConnected && settings.host.isComplete) {
+                if (settings.keepConnected && settings.servers.any { it.isComplete }) {
                     runCatching { startForegroundService(Intent(this@RebanhoApp, ConnectionService::class.java)) }
                 } else {
                     repo.stop()

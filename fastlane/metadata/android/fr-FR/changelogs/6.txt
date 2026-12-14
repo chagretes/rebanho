@@ -1,0 +1,3 @@
+• Se connecte à tous les ordinateurs enregistrés en même temps : espaces, agents et mods de tous sur un seul écran.
+• Un ordinateur non connecté dit pourquoi, avec un bouton « Réessayer ».
+• Arrête de réessayer après environ une minute et demie ; réessaie à l'ouverture de l'app, à son retour ou quand le réseau revient.

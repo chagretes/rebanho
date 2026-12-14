@@ -1,0 +1,3 @@
+• Verbindet sich mit allen gespeicherten Computern gleichzeitig: Spaces, Agenten und Mods von allen auf einem Bildschirm.
+• Ein nicht verbundener Computer sagt warum, mit der Schaltfläche „Erneut versuchen".
+• Hört nach etwa anderthalb Minuten auf; versucht es erneut, wenn die App geöffnet wird, zurückkehrt oder das Netz wieder da ist.

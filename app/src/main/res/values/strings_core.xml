@@ -101,4 +101,5 @@
     </plurals>
     <string name="core_other_space">Other</string>
     <string name="core_not_connected">Not connected</string>
+    <string name="core_notif_computers">%1$d/%2$d computers</string>
 </resources>

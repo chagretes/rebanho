@@ -106,6 +106,7 @@ fun SetupScreen(onBack: (() -> Unit)?, startNew: Boolean = false) {
     DisposableEffect(Unit) { discovery.start(); onDispose { discovery.stop() } }
     var keepConnected by remember { mutableStateOf(app.settings.keepConnected) }
     val link by app.repo.link.collectAsState()
+    val herd by app.repo.herd.collectAsState()
     // After Connect: back to the dashboard once the new connection is up. 1 = asked, 2 = saw it start.
     var leaving by remember { mutableStateOf(0) }
     LaunchedEffect(link, leaving) {
@@ -149,7 +150,10 @@ fun SetupScreen(onBack: (() -> Unit)?, startNew: Boolean = false) {
                                 .padding(horizontal = 12.dp, vertical = 8.dp),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
-                            if (sv.id == active) { StatusDot(if (link is LinkState.Connected) "done" else "working", 7.dp); Spacer(Modifier.width(6.dp)) }
+                            herd.machine(sv.id)?.link?.let { l ->
+                                StatusDot(when (l) { is LinkState.Connected -> "done"; is LinkState.Connecting -> "working"; else -> "error" }, 7.dp)
+                                Spacer(Modifier.width(6.dp))
+                            }
                             Text(sv.label, color = if (on) Palette.accent else Palette.text, fontSize = 14.sp, maxLines = 1)
                         }
                     }
@@ -341,7 +345,7 @@ fun SetupScreen(onBack: (() -> Unit)?, startNew: Boolean = false) {
         }
     }
 
-    HostKeyDialogs(link)
+    HostKeyDialogs(active, link)
 
     removing?.let { sv ->
         AlertDialog(
@@ -379,21 +383,22 @@ private fun Step(n: String, title: String, content: @Composable () -> Unit) {
 }
 
 @Composable
-fun LinkLine(link: LinkState, serverName: String? = null) {
+fun LinkLine(link: LinkState, serverName: String? = null, small: Boolean = false) {
     val (color, text) = when (link) {
         is LinkState.Connected -> Palette.accent to stringResource(R.string.main_link_connected, serverName?.takeIf { it.isNotBlank() } ?: link.coreName)
         is LinkState.Connecting -> Palette.working to
             if (link.attempt > 1) stringResource(R.string.main_link_connecting_attempt, link.attempt) else stringResource(R.string.main_link_connecting)
         is LinkState.Failed -> Palette.error to stringResource(R.string.main_link_failed, link.message, link.retryInSeconds)
+        is LinkState.Offline -> Palette.error to stringResource(R.string.main_link_offline, link.message)
         is LinkState.NeedsHostKey -> Palette.blocked to stringResource(R.string.main_link_needs_key)
         is LinkState.HostKeyChanged -> Palette.error to stringResource(R.string.main_link_key_changed)
         LinkState.Idle -> Palette.muted to stringResource(R.string.main_link_idle)
         LinkState.NotConfigured -> Palette.muted to stringResource(R.string.main_link_not_configured)
     }
     Row(verticalAlignment = Alignment.CenterVertically) {
-        StatusDot(if (link is LinkState.Connecting) "working" else null, 8.dp)
-        Spacer(Modifier.padding(4.dp))
-        Text(text, color = color, fontSize = 13.sp, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+        StatusDot(if (link is LinkState.Connecting) "working" else null, if (small) 6.dp else 8.dp)
+        Spacer(Modifier.padding(if (small) 3.dp else 4.dp))
+        Text(text, color = color, fontSize = if (small) 12.sp else 13.sp, maxLines = if (small) 2 else 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
     }
 }
 
@@ -460,14 +465,18 @@ private tailrec fun Context.findActivity(): Activity? = when (this) {
     else -> null
 }
 
-/** Trust on first use: show the fingerprint so it can be compared on the Mac. */
+/**
+ * Trust on first use: show the fingerprint so it can be compared on the computer. [server]: whose
+ * key; [name] says which computer when there are several.
+ */
 @Composable
-fun HostKeyDialogs(link: LinkState) {
+fun HostKeyDialogs(server: String, link: LinkState, name: String? = null) {
     val app = RebanhoApp.instance
+    val title: @Composable (Int) -> Unit = { res -> Text(stringResource(res) + if (name != null) " · $name" else "") }
     when (link) {
         is LinkState.NeedsHostKey -> AlertDialog(
             onDismissRequest = {},
-            title = { Text(stringResource(R.string.main_trust_title)) },
+            title = { title(R.string.main_trust_title) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(stringResource(R.string.main_trust_body))
@@ -475,12 +484,12 @@ fun HostKeyDialogs(link: LinkState) {
                     Text(stringResource(R.string.main_trust_on_mac, "ssh-keygen -lf /etc/ssh/ssh_host_ed25519_key.pub"), color = Palette.muted, fontSize = 12.sp, fontFamily = Mono)
                 }
             },
-            confirmButton = { Button(onClick = { app.repo.trustHostKey(link.seen) }) { Text(stringResource(R.string.main_trust)) } },
-            dismissButton = { TextButton(onClick = { app.repo.stop() }) { Text(stringResource(R.string.main_cancel)) } },
+            confirmButton = { Button(onClick = { app.repo.trustHostKey(server, link.seen) }) { Text(stringResource(R.string.main_trust)) } },
+            dismissButton = { TextButton(onClick = { app.repo.stop(server) }) { Text(stringResource(R.string.main_cancel)) } },
         )
         is LinkState.HostKeyChanged -> AlertDialog(
             onDismissRequest = {},
-            title = { Text(stringResource(R.string.main_key_changed_title)) },
+            title = { title(R.string.main_key_changed_title) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(stringResource(R.string.main_key_changed_body))
@@ -488,8 +497,8 @@ fun HostKeyDialogs(link: LinkState) {
                     Text(stringResource(R.string.main_key_now, link.seen.fingerprint), fontFamily = Mono, fontSize = 12.sp, color = Palette.error)
                 }
             },
-            confirmButton = { TextButton(onClick = { app.repo.trustHostKey(link.seen) }) { Text(stringResource(R.string.main_accept_new_key), color = Palette.error) } },
-            dismissButton = { Button(onClick = { app.repo.stop() }) { Text(stringResource(R.string.main_dont_connect)) } },
+            confirmButton = { TextButton(onClick = { app.repo.trustHostKey(server, link.seen) }) { Text(stringResource(R.string.main_accept_new_key), color = Palette.error) } },
+            dismissButton = { Button(onClick = { app.repo.stop(server) }) { Text(stringResource(R.string.main_dont_connect)) } },
         )
         else -> {}
     }

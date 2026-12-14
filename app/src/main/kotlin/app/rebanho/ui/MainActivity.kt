@@ -56,6 +56,9 @@ import androidx.core.view.WindowInsetsControllerCompat
 import app.rebanho.R
 import app.rebanho.RebanhoApp
 import app.rebanho.data.LinkState
+import app.rebanho.data.keyAddress
+import app.rebanho.data.keyServer
+import app.rebanho.data.termKey
 import app.rebanho.protocol.Terminal
 import app.rebanho.service.Notifier
 import app.rebanho.term.GamepadMap
@@ -69,18 +72,21 @@ class MainActivity : ComponentActivity() {
     private val app get() = RebanhoApp.instance
 
     // Screen state the activity also drives (gamepad, intents).
+    /** The terminal on screen, as a [termKey]: computer and address. */
     private var selected by mutableStateOf<String?>(null)
-    /** A mobile mod shown where the terminal goes (its name), or null for the terminal. */
+    /** A mobile mod shown where the terminal goes ("computer/name"), or null for the terminal. */
     private var openMod by mutableStateOf<String?>(null)
-    private var newModOpen by mutableStateOf(false)
+    /** The computer a new mod is being made on. */
+    private var newModOn by mutableStateOf<String?>(null)
+    /** The mod being changed ("computer/name"). */
     private var editingMod by mutableStateOf<String?>(null)
     private var showDashboardNarrow by mutableStateOf(true)
     private var showSetup by mutableStateOf(false)
     private var showAppearance by mutableStateOf(false)
     /** Settings opened from "Add server": it starts on a blank server. */
     private var setupNew by mutableStateOf(false)
-    /** The create dialog: "" for a new space, else the id of the space that gets a tab. */
-    private var creating by mutableStateOf<String?>(null)
+    /** The create dialog: on which computer, and the space that gets a tab (null: a new space). */
+    private var creating by mutableStateOf<Pair<String, String?>?>(null)
     /** A terminal just made, to open once it's in the list. */
     private var pendingOpen by mutableStateOf<String?>(null)
     private var paletteOpen by mutableStateOf(false)
@@ -155,7 +161,9 @@ class MainActivity : ComponentActivity() {
         }
     }
 
-    private fun open(address: String) {
+    /** Opens a terminal by [termKey]; a bare address (an older notification) means the active server. */
+    private fun open(key: String) {
+        val address = if ('/' in key) key else termKey(app.repo.activeServer.value, key)
         openMod = null
         selected = address
         padCursor = address
@@ -229,16 +237,16 @@ class MainActivity : ComponentActivity() {
             PadAction.DASHBOARD -> {
                 paletteOpen = false
                 if (!wide) showDashboardNarrow = !showDashboardNarrow || selected == null
-                padCursor = selected ?: padOrder().firstOrNull()?.address
+                padCursor = selected ?: padOrder().firstOrNull()
                 dashboardFocus = !dashboardFocus || !wide
                 return
             }
             PadAction.PREV_TERMINAL, PadAction.NEXT_TERMINAL -> {
                 val order = padOrder()
                 if (order.isEmpty()) return
-                val i = order.indexOfFirst { it.address == selected }
+                val i = order.indexOf(selected)
                 val next = if (action == PadAction.NEXT_TERMINAL) (i + 1).mod(order.size) else (i - 1).mod(order.size)
-                open(order[next].address)
+                open(order[next])
                 dashboardFocus = false
                 return
             }
@@ -259,16 +267,16 @@ class MainActivity : ComponentActivity() {
         !showSetup && !showAppearance && ((!wide && (showDashboardNarrow || selected == null)) || (wide && (dashboardFocus || selected == null)))
 
     /** The gamepad walks the spaces tree, or the agents list when the tree is hidden. */
-    private fun padOrder() = app.repo.fleet.value.let { if (showSpaces) it.ordered else it.agents }
+    private fun padOrder(): List<String> = app.repo.herd.value.let { h -> if (showSpaces) h.ordered else h.agents.map { (m, t) -> m.key(t) } }
 
     private fun onPadDashboard(action: PadAction) {
         val order = padOrder()
         if (order.isEmpty()) return
-        val i = order.indexOfFirst { it.address == padCursor }.let { if (it < 0) 0 else it }
+        val i = order.indexOf(padCursor).let { if (it < 0) 0 else it }
         when (action) {
-            PadAction.UP -> padCursor = order[(i - 1).coerceAtLeast(0)].address
-            PadAction.DOWN -> padCursor = order[(i + 1).coerceAtMost(order.size - 1)].address
-            PadAction.ENTER, PadAction.RIGHT -> { open(order[i].address); dashboardFocus = false }
+            PadAction.UP -> padCursor = order[(i - 1).coerceAtLeast(0)]
+            PadAction.DOWN -> padCursor = order[(i + 1).coerceAtMost(order.size - 1)]
+            PadAction.ENTER, PadAction.RIGHT -> { open(order[i]); dashboardFocus = false }
             else -> {}
         }
     }
@@ -289,49 +297,36 @@ class MainActivity : ComponentActivity() {
     @Composable
     private fun Root() {
         val link by app.repo.link.collectAsState()
-        val fleet by app.repo.fleet.collectAsState()
-        val connection by app.repo.connection.collectAsState()
-        val mods by app.repo.mods.collectAsState()
-        val modsHome by app.repo.modsHome.collectAsState()
-        val servers by app.repo.servers.collectAsState()
-        val activeServer by app.repo.activeServer.collectAsState()
+        val herd by app.repo.herd.collectAsState()
         // Up here, not in the dashboard: the keyboard can switch layouts and rebuild the dashboard.
-        creating?.let { target ->
+        creating?.let { (server, spaceId) ->
             val createdLater = stringResource(R.string.main_created_no_terminal)
+            val machine = herd.machine(server)
             val done: (String?) -> Unit = { address ->
                 creating = null
-                if (address != null) pendingOpen = address
+                if (address != null) pendingOpen = termKey(server, address)
                 else Toast.makeText(this, createdLater, Toast.LENGTH_SHORT).show()
             }
-            val space = fleet.spaces.firstOrNull { it.id == target }
+            val space = machine?.fleet?.spaces?.firstOrNull { it.id == spaceId }
+            val on = machine?.label?.takeIf { herd.machines.size > 1 }
             when {
-                connection == null -> creating = null
-                target.isEmpty() -> CreateDialog(stringResource(R.string.main_new_space), askFolder = true, onDismiss = { creating = null },
-                    create = { n, f, c -> app.repo.newSpace(n, f, c) }, onCreated = done)
+                machine?.connection == null -> creating = null
+                spaceId == null -> CreateDialog(
+                    if (on != null) stringResource(R.string.main_new_space_on, on) else stringResource(R.string.main_new_space), askFolder = true, onDismiss = { creating = null },
+                    create = { n, f, c -> app.repo.newSpace(server, n, f, c) }, onCreated = done)
                 space != null -> CreateDialog(stringResource(R.string.main_new_tab_in, space.name), askFolder = false, onDismiss = { creating = null },
-                    create = { n, _, c -> app.repo.newTab(space, n, c) }, onCreated = done)
+                    create = { n, _, c -> app.repo.newTab(server, space, n, c) }, onCreated = done)
                 else -> creating = null
             }
         }
-        LaunchedEffect(fleet, pendingOpen) {
+        LaunchedEffect(herd, pendingOpen) {
             val want = pendingOpen ?: return@LaunchedEffect
-            if (fleet.find(want) != null) { pendingOpen = null; open(want) }
+            if (herd.find(want) != null) { pendingOpen = null; open(want) }
         }
 
-        // Another server: its terminals have other addresses, so pick up where that one was left.
-        var seenServer by remember { mutableStateOf(activeServer) }
-        LaunchedEffect(activeServer) {
-            if (activeServer != seenServer) {
-                seenServer = activeServer
-                selected = app.settings.lastTerminal
-                padCursor = null
-                openMod = null
-                showDashboardNarrow = true
-            }
-        }
-        // New or changed mods (an agent finishing one on the Mac) show up within 30 s.
-        LaunchedEffect(connection?.generation) {
-            while (connection != null) {
+        // New or changed mods (an agent finishing one on a computer) show up within 30 s.
+        LaunchedEffect(Unit) {
+            while (true) {
                 kotlinx.coroutines.delay(30_000)
                 app.repo.refreshMods()
             }
@@ -369,7 +364,9 @@ class MainActivity : ComponentActivity() {
             return
         }
 
-        val current: Terminal? = fleet.find(selected)
+        val found = herd.find(selected)
+        val current: Terminal? = found?.second
+        val connection = found?.first?.connection
 
         BoxWithConstraints(Modifier.fillMaxSize()) {
             wide = maxWidth >= 700.dp
@@ -380,49 +377,48 @@ class MainActivity : ComponentActivity() {
             val dashboard: @Composable (Modifier) -> Unit = { m ->
                 Box(m) {
                     DashboardScreen(
-                        fleet = fleet, link = link, selected = selected,
+                        herd = herd, selected = selected,
                         padCursor = if (gamepadConnected && dashboardActive()) padCursor else null,
                         compact = compact, gamepadConnected = gamepadConnected,
                         showSpaces = showSpaces, split = app.settings.spacesSplit,
                         onShowSpaces = { showSpaces = it; app.settings.showSpaces = it },
                         onSplit = { app.settings.spacesSplit = it },
-                        onOpen = { open(it.address) },
-                        onInterrupt = { t ->
-                            val api = connection?.api ?: return@DashboardScreen
+                        onOpen = { open(it) },
+                        onInterrupt = { m, t ->
+                            val api = m.connection?.api ?: return@DashboardScreen
                             app.scope.launch(Dispatchers.IO) { runCatching { api.interrupt(t.address) } }
                         },
                         onSettings = { showSetup = true },
                         onAppearance = { showAppearance = true },
                         onShowPadHelp = { padHelp = true },
-                        mods = mods,
                         openMod = openMod,
-                        onOpenMod = {
-                            openMod = it.name
+                        onOpenMod = { m, mod ->
+                            openMod = m.key(mod.name)
                             showDashboardNarrow = false
-                            app.repo.refreshMods()
+                            app.repo.refreshMods(m.id)
                         },
-                        canAddMods = connection != null && modsHome != null,
-                        onNewMod = { newModOpen = true; app.repo.refreshMods() },
-                        servers = servers,
-                        activeServer = activeServer,
-                        onSwitchServer = { app.repo.switchServer(it) },
+                        onNewMod = { m -> newModOn = m.id; app.repo.refreshMods(m.id) },
+                        onEditServer = { app.repo.setActive(it); showSetup = true },
                         onAddServer = { setupNew = true; showSetup = true },
-                        onNewSpace = if (connection != null) ({ creating = "" }) else null,
-                        onNewTab = if (connection != null) ({ creating = it }) else null,
+                        onRetry = { app.repo.retryNow(it) },
+                        onNewSpace = { m -> creating = m.id to null },
+                        onNewTab = { m, spaceId -> creating = m.id to spaceId },
                     )
                 }
             }
-            val mod = mods.find { it.name == openMod }
+            val modMachine = openMod?.let { herd.machine(keyServer(it)) }
+            val mod = modMachine?.mods?.find { it.name == openMod?.let(::keyAddress) }
             val terminalPane: @Composable (Modifier, Boolean) -> Unit = { m, showBack ->
                 Box(m) {
-                    if (mod != null) {
+                    if (mod != null && modMachine != null) {
                         ModScreen(
                             mod = mod,
-                            connection = connection,
-                            terminal = selected,
+                            connection = modMachine.connection,
+                            // The mod gets the terminal last open on its own computer.
+                            terminal = selected?.takeIf { keyServer(it) == modMachine.id }?.let(::keyAddress),
                             onBack = if (showBack) ({ showDashboardNarrow = true }) else ({ openMod = null }),
-                            onOpenTerminal = { open(it) },
-                            onEdit = { editingMod = mod.name },
+                            onOpenTerminal = { open(modMachine.key(it)) },
+                            onEdit = { editingMod = modMachine.key(mod.name) },
                         )
                     } else if (current == null) {
                         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
@@ -483,29 +479,35 @@ class MainActivity : ComponentActivity() {
             }
         }
 
-        if (newModOpen) NewModDialog(
-            listing = modsHome,
-            connection = connection,
-            onDismiss = { newModOpen = false },
-            onOpenTerminal = { open(it) },
-            onOpenMod = { name ->
-                openMod = name
-                showDashboardNarrow = false
-            },
-            onChanged = { app.repo.refreshMods() },
-        )
-        editingMod?.let { name ->
+        newModOn?.let { herd.machine(it) }?.let { m ->
+            NewModDialog(
+                listing = m.modsHome,
+                connection = m.connection,
+                onDismiss = { newModOn = null },
+                onOpenTerminal = { open(m.key(it)) },
+                onOpenMod = { name ->
+                    openMod = m.key(name)
+                    showDashboardNarrow = false
+                },
+                onChanged = { app.repo.refreshMods(m.id) },
+            )
+        }
+        editingMod?.let { key ->
+            val m = herd.machine(keyServer(key))
             EditModDialog(
-                slug = name,
-                title = mods.find { it.name == name }?.title ?: name,
-                listing = modsHome,
-                connection = connection,
+                slug = keyAddress(key),
+                title = m?.mods?.find { it.name == keyAddress(key) }?.title ?: keyAddress(key),
+                listing = m?.modsHome,
+                connection = m?.connection,
                 onDismiss = { editingMod = null },
-                onOpenTerminal = { open(it) },
+                onOpenTerminal = { a -> m?.let { open(it.key(a)) } },
             )
         }
 
-        HostKeyDialogs(link)
+        // A computer asking about its key, one at a time.
+        herd.machines.firstOrNull { it.link is LinkState.NeedsHostKey || it.link is LinkState.HostKeyChanged }?.let { m ->
+            HostKeyDialogs(m.id, m.link, m.label.takeIf { herd.machines.size > 1 })
+        }
         if (padHelp) PadHelp { padHelp = false }
     }
 }

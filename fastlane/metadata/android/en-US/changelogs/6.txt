@@ -1,0 +1,3 @@
+• Connects to every saved computer at once: spaces, agents and mods of all of them on one screen.
+• A computer that isn't connected says why, with a "Try again" button.
+• Stops retrying after about a minute and a half; tries again when the app opens, comes back or the network returns.

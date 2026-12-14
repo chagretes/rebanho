@@ -149,4 +149,10 @@
     <string name="main_password_refused">L\'ordinateur a refusé cet utilisateur et ce mot de passe. Vérifiez-les ou ajoutez la clé à la main.</string>
     <string name="main_authorize_failed">Impossible d\'ajouter la clé : %1$s</string>
     <string name="main_step_authorize_title">Autorisez ce téléphone</string>
+    <string name="main_link_offline">Tentatives arrêtées · %1$s</string>
+    <string name="main_try_again">Réessayer</string>
+    <string name="main_computers_connected">%1$d ordinateurs connectés sur %2$d</string>
+    <string name="main_machine_no_terminals">Aucun terminal actif</string>
+    <string name="main_new_mod_on">Nouveau mod sur %1$s</string>
+    <string name="main_new_space_on">Nouvel espace sur %1$s</string>
 </resources>

@@ -145,4 +145,10 @@
     <string name="main_password_refused">The computer didn\'t accept that user and password. Check them, or add the key by hand.</string>
     <string name="main_authorize_failed">Couldn\'t add the key: %1$s</string>
     <string name="main_step_authorize_title">Authorize this phone</string>
+    <string name="main_link_offline">Stopped trying · %1$s</string>
+    <string name="main_try_again">Try again</string>
+    <string name="main_computers_connected">%1$d of %2$d computers connected</string>
+    <string name="main_machine_no_terminals">No live terminals</string>
+    <string name="main_new_mod_on">New mod on %1$s</string>
+    <string name="main_new_space_on">New space on %1$s</string>
 </resources>

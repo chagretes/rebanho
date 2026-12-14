@@ -1,0 +1,3 @@
+• Conecta em todos os computadores salvos ao mesmo tempo: spaces, agentes e mods de todos numa tela só.
+• Um computador desconectado diz por quê, com o botão "Tentar de novo".
+• Para de tentar depois de cerca de um minuto e meio; tenta de novo quando o app abre, volta ou a rede volta.

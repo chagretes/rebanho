@@ -1,0 +1,3 @@
+• Se conecta a todos los ordenadores guardados a la vez: spaces, agentes y mods de todos en una sola pantalla.
+• Un ordenador sin conexión dice por qué, con un botón "Reintentar".
+• Deja de reintentar después de un minuto y medio; vuelve a intentarlo al abrir la app, al volver a ella o cuando vuelve la red.

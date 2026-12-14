@@ -35,7 +35,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ExpandLess
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.ArrowDropDown
-import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material.icons.filled.Palette
 import androidx.compose.material.icons.filled.Settings
@@ -63,34 +62,52 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.rebanho.R
-import app.rebanho.data.FleetUi
+import app.rebanho.data.Herd
 import app.rebanho.data.LinkState
+import app.rebanho.data.Machine
+import androidx.compose.material.icons.filled.Computer
+import androidx.compose.material3.TextButton
+import androidx.compose.ui.draw.alpha
 import app.rebanho.protocol.Terminal
 import app.rebanho.protocol.needsAttention
 
 /** Rows of the spaces tree, flattened so the gamepad can walk them. */
 private sealed interface Row_ {
     val key: String
-    data class Header(val title: String, val subtitle: String, val spaceId: String, val count: Int, val attention: Int) : Row_ {
-        override val key = "h:$spaceId"
+    /** A computer, when there is more than one: its name, how the link is, ＋ for a space. */
+    data class MachineHeader(val m: Machine, val count: Int, val attention: Int) : Row_ {
+        override val key = "m:${m.id}"
+    }
+    /** A computer that isn't connected: why, and "try again". */
+    data class MachineState(val m: Machine) : Row_ {
+        override val key = "ms:${m.id}"
+    }
+    data class Empty(val m: Machine) : Row_ {
+        override val key = "me:${m.id}"
+    }
+    data class Header(val m: Machine, val title: String, val subtitle: String, val spaceId: String, val count: Int, val attention: Int) : Row_ {
+        override val key = "h:${m.id}:$spaceId"
+        val collapseKey = "${m.id}:$spaceId"
     }
     data class TabLabel(val name: String, val id: String) : Row_ {
         override val key = "tab:$id"
     }
-    data class Item(val t: Terminal, val section: String) : Row_ {
-        override val key = "$section:${t.address}"
+    data class Item(val m: Machine, val t: Terminal, val section: String) : Row_ {
+        override val key = "$section:${m.key(t)}"
     }
 }
 
+private val LinkState.canRetry get() = this is LinkState.Offline || this is LinkState.Failed || this is LinkState.Idle
+
 /**
- * The sidebar: the spaces tree on top (can be hidden) and, below it, the open agents in herdr's
- * priority order. A handle between the two sets how much height each one gets.
+ * The sidebar: every computer's spaces on top (can be hidden) and, below them, the open agents
+ * of all of them in herdr's priority order. A handle between the two sets how much height each
+ * one gets. Terminals are named by [termKey] (computer and address).
  */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun DashboardScreen(
-    fleet: FleetUi,
-    link: LinkState,
+    herd: Herd,
     selected: String?,
     padCursor: String?,
     compact: Boolean,
@@ -99,53 +116,61 @@ fun DashboardScreen(
     split: Float,
     onShowSpaces: (Boolean) -> Unit,
     onSplit: (Float) -> Unit,
-    onOpen: (Terminal) -> Unit,
-    onInterrupt: (Terminal) -> Unit,
+    onOpen: (key: String) -> Unit,
+    onInterrupt: (Machine, Terminal) -> Unit,
     onSettings: () -> Unit,
     onAppearance: () -> Unit = {},
     onShowPadHelp: () -> Unit,
-    mods: List<app.rebanho.mods.ModInfo> = emptyList(),
     openMod: String? = null,
-    onOpenMod: (app.rebanho.mods.ModInfo) -> Unit = {},
-    /** Shows the mods bar even without mods, with ＋ to make one. */
-    canAddMods: Boolean = false,
-    onNewMod: () -> Unit = {},
-    servers: List<app.rebanho.data.HostConfig> = emptyList(),
-    activeServer: String? = null,
-    onSwitchServer: (String) -> Unit = {},
+    onOpenMod: (Machine, app.rebanho.mods.ModInfo) -> Unit = { _, _ -> },
+    onNewMod: (Machine) -> Unit = {},
+    onEditServer: (String) -> Unit = {},
     onAddServer: () -> Unit = {},
-    /** Null while there's no connection: no ＋ for spaces and tabs. */
-    onNewSpace: (() -> Unit)? = null,
-    onNewTab: ((spaceId: String) -> Unit)? = null,
+    onRetry: (String?) -> Unit = {},
+    onNewSpace: (Machine) -> Unit = {},
+    onNewTab: (Machine, spaceId: String) -> Unit = { _, _ -> },
 ) {
+    val multi = herd.machines.size > 1
     val collapsed = remember { mutableStateMapOf<String, Boolean>() }
-    val rows = remember(fleet, collapsed.toMap()) {
+    val rows = remember(herd, collapsed.toMap()) {
         buildList<Row_> {
-            fleet.spaces.forEach { space ->
-                add(Row_.Header(space.name, space.folder.replace(Regex("^/Users/[^/]+"), "~"), space.id, space.terminals.size, space.attention))
-                if (collapsed[space.id] != true) {
-                    space.tabs.forEach { tab ->
-                        // Numbered tabs with one terminal each are noise; named or split tabs get a label.
-                        val named = tab.name.toIntOrNull() == null
-                        if (tab.id != app.rebanho.protocol.FleetLayout.OTHER_ID && ((named && space.tabs.size > 1) || tab.terminals.size > 1)) add(Row_.TabLabel(tab.name, space.id + tab.id))
-                        tab.terminals.forEach { add(Row_.Item(it, space.id)) }
+            herd.machines.forEach { m ->
+                val connected = m.link is LinkState.Connected
+                if (multi) add(Row_.MachineHeader(m, m.fleet.terminals.size, m.fleet.attention.size))
+                if (multi && collapsed["m:${m.id}"] == true) return@forEach
+                // Several computers: the header already says how the link is.
+                if (!connected && !multi) add(Row_.MachineState(m))
+                else if (connected && multi && m.fleet.terminals.isEmpty()) add(Row_.Empty(m))
+                m.fleet.spaces.forEach { space ->
+                    val header = Row_.Header(m, space.name, space.folder.replace(Regex("^/(Users|home)/[^/]+"), "~"), space.id, space.terminals.size, space.attention)
+                    add(header)
+                    if (collapsed[header.collapseKey] != true) {
+                        space.tabs.forEach { tab ->
+                            // Numbered tabs with one terminal each are noise; named or split tabs get a label.
+                            val named = tab.name.toIntOrNull() == null
+                            if (tab.id != app.rebanho.protocol.FleetLayout.OTHER_ID && ((named && space.tabs.size > 1) || tab.terminals.size > 1)) add(Row_.TabLabel(tab.name, m.id + space.id + tab.id))
+                            tab.terminals.forEach { add(Row_.Item(m, it, m.id + space.id)) }
+                        }
                     }
                 }
             }
         }
     }
-    val agents = remember(fleet) { fleet.agents }
+    val agents = remember(herd) { herd.agents }
     val spacesState = rememberLazyListState()
     val agentsState = rememberLazyListState()
     LaunchedEffect(padCursor, showSpaces) {
         if (showSpaces) {
-            val i = rows.indexOfFirst { it is Row_.Item && it.t.address == padCursor }
+            val i = rows.indexOfFirst { it is Row_.Item && it.m.key(it.t) == padCursor }
             if (i >= 0) spacesState.animateScrollToItem(maxOf(0, i - 2))
         } else {
-            val i = agents.indexOfFirst { it.address == padCursor }
+            val i = agents.indexOfFirst { (m, t) -> m.key(t) == padCursor }
             if (i >= 0) agentsState.animateScrollToItem(maxOf(0, i - 2))
         }
     }
+    val connected = herd.connected
+    // ＋ on the section: the one computer that can take it; with several, each computer has its own.
+    val newSpaceHere = if (!multi) connected.firstOrNull() else null
 
     Column(Modifier.fillMaxSize()) {
         Row(
@@ -156,27 +181,27 @@ fun DashboardScreen(
                 // A short screen (Note 8 lying down, DeX): title and link share one line, no pills.
                 Text("Rebanho", fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
                 Spacer(Modifier.width(12.dp))
-                Box(Modifier.weight(1f)) { ServerLine(link, servers, activeServer, onSwitchServer, onAddServer) }
+                Box(Modifier.weight(1f)) { ServerLine(herd, onEditServer, onAddServer) }
             } else {
                 Column(Modifier.weight(1f)) {
                     Text("Rebanho", fontSize = 22.sp, fontWeight = FontWeight.SemiBold)
-                    ServerLine(link, servers, activeServer, onSwitchServer, onAddServer)
+                    ServerLine(herd, onEditServer, onAddServer)
                 }
             }
             if (gamepadConnected) IconButton(onClick = onShowPadHelp) { Icon(Icons.Default.SportsEsports, stringResource(R.string.main_cd_controller), tint = Palette.accent) }
             IconButton(onClick = onAppearance) { Icon(Icons.Default.Palette, stringResource(R.string.main_cd_appearance), tint = Palette.muted) }
             IconButton(onClick = onSettings) { Icon(Icons.Default.Settings, stringResource(R.string.main_cd_settings), tint = Palette.muted) }
         }
-        if (!compact) Summary(fleet)
-        if (mods.isNotEmpty() || canAddMods) ModsBar(mods, openMod, compact, onOpenMod, onNewMod)
+        if (!compact) Summary(herd)
+        val withMods = herd.machines.filter { it.mods.isNotEmpty() }
+        val canAdd = connected.filter { it.modsHome != null }
+        if (withMods.isNotEmpty() || canAdd.isNotEmpty()) ModsBar(herd, withMods.size > 1, canAdd, openMod, compact, onOpenMod, onNewMod)
 
-        if (fleet.terminals.isEmpty() && link is LinkState.Connected) {
+        if (!multi && herd.terminals.isEmpty() && newSpaceHere != null) {
             Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
                 Text(stringResource(R.string.main_no_terminals), color = Palette.muted)
-                if (onNewSpace != null) {
-                    Spacer(Modifier.height(12.dp))
-                    androidx.compose.material3.OutlinedButton(onClick = onNewSpace) { Text("＋ " + stringResource(R.string.main_new_space)) }
-                }
+                Spacer(Modifier.height(12.dp))
+                androidx.compose.material3.OutlinedButton(onClick = { onNewSpace(newSpaceHere) }) { Text("＋ " + stringResource(R.string.main_new_space)) }
             }
             return@Column
         }
@@ -187,21 +212,32 @@ fun DashboardScreen(
             Column(Modifier.fillMaxSize()) {
                 SectionHeader(
                     title = stringResource(R.string.main_section_spaces),
-                    count = fleet.spaces.size,
+                    count = herd.machines.sumOf { it.fleet.spaces.size },
                     expanded = showSpaces,
                     onToggle = { onShowSpaces(!showSpaces) },
-                    onAdd = onNewSpace,
+                    onAdd = newSpaceHere?.let { m -> { onNewSpace(m) } },
                     addLabel = stringResource(R.string.main_new_space),
                 )
                 if (showSpaces) {
                     LazyColumn(state = spacesState, modifier = Modifier.weight(share).fillMaxWidth()) {
                         items(rows, key = { it.key }) { row ->
                             when (row) {
+                                is Row_.MachineHeader -> MachineHeader(
+                                    row, collapsed["m:${row.m.id}"] == true,
+                                    onToggle = { collapsed["m:${row.m.id}"] = !(collapsed["m:${row.m.id}"] ?: false) },
+                                    onRetry = { onRetry(row.m.id) },
+                                    onAdd = if (row.m.link is LinkState.Connected) ({ onNewSpace(row.m) }) else null,
+                                )
+                                is Row_.MachineState -> MachineState(row.m, indent = multi, onRetry = { onRetry(row.m.id) })
+                                is Row_.Empty -> Text(
+                                    stringResource(R.string.main_machine_no_terminals), color = Palette.muted, fontSize = 13.sp,
+                                    modifier = Modifier.padding(start = 28.dp, top = 4.dp, bottom = 6.dp),
+                                )
                                 is Row_.Header -> SpaceHeader(
-                                    row, collapsed[row.spaceId] == true,
-                                    onAddTab = if (onNewTab != null && row.spaceId != app.rebanho.protocol.FleetLayout.OTHER_ID) ({ onNewTab(row.spaceId) }) else null,
+                                    row, collapsed[row.collapseKey] == true,
+                                    onAddTab = if (row.m.link is LinkState.Connected && row.spaceId != app.rebanho.protocol.FleetLayout.OTHER_ID) ({ onNewTab(row.m, row.spaceId) }) else null,
                                 ) {
-                                    collapsed[row.spaceId] = !(collapsed[row.spaceId] ?: false)
+                                    collapsed[row.collapseKey] = !(collapsed[row.collapseKey] ?: false)
                                 }
                                 is Row_.TabLabel -> Text(
                                     row.name,
@@ -211,10 +247,11 @@ fun DashboardScreen(
                                 )
                                 is Row_.Item -> TerminalRow(
                                     t = row.t,
-                                    selected = row.t.address == selected,
-                                    padCursor = showSpaces && row.t.address == padCursor,
-                                    onOpen = { onOpen(row.t) },
-                                    onInterrupt = { onInterrupt(row.t) },
+                                    selected = row.m.key(row.t) == selected,
+                                    padCursor = showSpaces && row.m.key(row.t) == padCursor,
+                                    onOpen = { onOpen(row.m.key(row.t)) },
+                                    onInterrupt = { onInterrupt(row.m, row.t) },
+                                    offline = row.m.link !is LinkState.Connected,
                                 )
                             }
                         }
@@ -234,15 +271,16 @@ fun DashboardScreen(
                         )
                     } else {
                         LazyColumn(state = agentsState, modifier = Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 16.dp)) {
-                            items(agents, key = { "ag:" + it.address }) { t ->
+                            items(agents, key = { (m, t) -> "ag:" + m.key(t) }) { (m, t) ->
                                 TerminalRow(
                                     t = t,
-                                    selected = t.address == selected,
-                                    padCursor = !showSpaces && t.address == padCursor,
-                                    onOpen = { onOpen(t) },
-                                    onInterrupt = { onInterrupt(t) },
-                                    detail = agentDetail(t, fleet),
+                                    selected = m.key(t) == selected,
+                                    padCursor = !showSpaces && m.key(t) == padCursor,
+                                    onOpen = { onOpen(m.key(t)) },
+                                    onInterrupt = { onInterrupt(m, t) },
+                                    detail = agentDetail(m, t, multi),
                                     dense = true,
+                                    offline = m.link !is LinkState.Connected,
                                 )
                             }
                         }
@@ -256,10 +294,58 @@ fun DashboardScreen(
 private const val MIN_SPLIT = 0.15f
 private const val MAX_SPLIT = 0.85f
 
-/** What the agent is doing, else what it is and where it sits. */
-private fun agentDetail(t: Terminal, fleet: FleetUi): String {
+/** What the agent is doing, else what it is; where it sits (and on which computer, when there are several). */
+private fun agentDetail(m: Machine, t: Terminal, multi: Boolean): String {
     val what = t.status?.msg?.takeIf { it.isNotBlank() } ?: Profile.of(t).title
-    return listOfNotNull(fleet.whereOf(t.address), what).joinToString(" · ")
+    val where = m.fleet.whereOf(t.address)
+    return listOfNotNull(if (multi) m.label else null, where, what).joinToString(" · ")
+}
+
+/** A computer in the tree: name, link or terminal count, and what can be done with it. */
+@Composable
+private fun MachineHeader(h: Row_.MachineHeader, collapsed: Boolean, onToggle: () -> Unit, onRetry: () -> Unit, onAdd: (() -> Unit)?) {
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .padding(start = 8.dp, end = 8.dp, top = 10.dp, bottom = 2.dp)
+            .clip(rounded(10))
+            .background(Palette.surface2)
+            .clickable(onClick = onToggle)
+            .padding(start = 10.dp, end = 6.dp, top = 8.dp, bottom = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(Icons.Default.Computer, null, tint = if (h.m.link is LinkState.Connected) Palette.accent else Palette.muted, modifier = Modifier.size(18.dp))
+        Spacer(Modifier.width(10.dp))
+        Column(Modifier.weight(1f)) {
+            Text(h.m.label, fontWeight = FontWeight.SemiBold, color = Palette.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            if (h.m.link is LinkState.Connected) {
+                Text(pluralStringResource(R.plurals.main_terminals_count, h.count, h.count), color = Palette.muted, fontSize = 12.sp)
+            } else LinkLine(h.m.link, h.m.label, small = true)
+        }
+        if (h.attention > 0) {
+            Text("${h.attention}", color = if (Palette.blocked.isLight()) Color(0xFF0E1116) else Color.White, fontSize = 11.sp, fontWeight = FontWeight.Bold,
+                modifier = Modifier.clip(RoundedCornerShape(50)).background(Palette.blocked).padding(horizontal = 7.dp, vertical = 1.dp))
+            Spacer(Modifier.width(6.dp))
+        }
+        if (h.m.link.canRetry) TextButton(onClick = onRetry) { Text(stringResource(R.string.main_try_again), color = Palette.accent, fontSize = 13.sp) }
+        if (onAdd != null) {
+            Icon(Icons.Default.Add, stringResource(R.string.main_new_space_on, h.m.label), tint = Palette.accent, modifier = Modifier.size(22.dp).clip(RoundedCornerShape(50)).clickable(onClick = onAdd))
+            Spacer(Modifier.width(8.dp))
+        }
+        Icon(if (collapsed) Icons.Default.ExpandMore else Icons.Default.ExpandLess, null, tint = Palette.muted)
+    }
+}
+
+/** Why a computer isn't connected, with "try again" when it gave up or failed. */
+@Composable
+private fun MachineState(m: Machine, indent: Boolean, onRetry: () -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().padding(start = if (indent) 28.dp else 16.dp, end = 8.dp, top = 6.dp, bottom = 6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Box(Modifier.weight(1f)) { LinkLine(m.link, m.label, small = true) }
+        if (m.link.canRetry) TextButton(onClick = onRetry) { Text(stringResource(R.string.main_try_again), color = Palette.accent) }
+    }
 }
 
 @Composable
@@ -306,47 +392,74 @@ private fun SplitHandle(onDrag: (Float) -> Unit, onDragStopped: () -> Unit) {
 }
 
 @Composable
-private fun Summary(fleet: FleetUi) {
-    val working = fleet.terminals.count { it.statusWord == "working" }
-    val waiting = fleet.attention.size
-    val done = fleet.terminals.count { it.statusWord == "done" }
+private fun Summary(herd: Herd) {
+    val terminals = herd.terminals
+    val working = terminals.count { it.statusWord == "working" }
+    val waiting = herd.attention
+    val done = terminals.count { it.statusWord == "done" }
     Row(
         Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 4.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        Pill(pluralStringResource(R.plurals.main_terminals_count, fleet.terminals.size, fleet.terminals.size), Palette.muted)
+        Pill(pluralStringResource(R.plurals.main_terminals_count, terminals.size, terminals.size), Palette.muted)
         if (working > 0) Pill(pluralStringResource(R.plurals.main_working_count, working, working), Palette.working)
         if (waiting > 0) Pill(pluralStringResource(R.plurals.main_waiting_count, waiting, waiting), Palette.blocked)
         if (done > 0) Pill(pluralStringResource(R.plurals.main_done_count, done, done), Palette.done)
     }
 }
 
-/** The mobile mods from the Mac, one chip each: a tap opens it where the terminal goes. */
+/**
+ * The mobile mods of every computer, one chip each: a tap opens it where the terminal goes.
+ * [named]: mods come from more than one computer, so each chip says which. ＋ makes one on a
+ * computer that can take it (a menu picks the computer when there are several).
+ */
 @Composable
-private fun ModsBar(mods: List<app.rebanho.mods.ModInfo>, open: String?, compact: Boolean, onOpen: (app.rebanho.mods.ModInfo) -> Unit, onNew: () -> Unit) {
+private fun ModsBar(
+    herd: Herd,
+    named: Boolean,
+    canAdd: List<Machine>,
+    open: String?,
+    compact: Boolean,
+    onOpen: (Machine, app.rebanho.mods.ModInfo) -> Unit,
+    onNew: (Machine) -> Unit,
+) {
+    val all = herd.machines.flatMap { m -> m.mods.map { m to it } }
     Row(
         Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 12.dp, vertical = if (compact) 2.dp else 6.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        mods.forEach { m ->
-            val on = m.name == open
+        all.forEach { (machine, m) ->
+            val on = machine.key(m.name) == open
             Row(
                 Modifier.clip(rounded(10))
                     .background(if (on) Palette.accent.copy(alpha = 0.2f) else Palette.surface2)
-                    .clickable { onOpen(m) }
+                    .clickable { onOpen(machine, m) }
                     .padding(horizontal = 12.dp, vertical = if (compact) 5.dp else 8.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Text(m.icon, fontSize = 15.sp)
                 Spacer(Modifier.width(6.dp))
-                Text(m.title, color = if (on) Palette.accent else Palette.text, fontSize = 14.sp, maxLines = 1, softWrap = false)
+                Text(m.title, color = if (on) Palette.accent else if (machine.link is LinkState.Connected) Palette.text else Palette.muted, fontSize = 14.sp, maxLines = 1, softWrap = false)
+                if (named) {
+                    Spacer(Modifier.width(6.dp))
+                    Text(machine.label, color = Palette.muted, fontSize = 11.sp, maxLines = 1, softWrap = false)
+                }
             }
         }
-        Text(
-            if (mods.isEmpty()) stringResource(R.string.main_new_mod) else "＋", color = Palette.muted, fontSize = 14.sp, maxLines = 1, softWrap = false,
-            modifier = Modifier.clip(rounded(10)).border(1.dp, Palette.line, rounded(10))
-                .clickable { onNew() }.padding(horizontal = 14.dp, vertical = if (compact) 5.dp else 8.dp),
-        )
+        if (canAdd.isNotEmpty()) Box {
+            var pick by remember { mutableStateOf(false) }
+            Text(
+                if (all.isEmpty()) stringResource(R.string.main_new_mod) else "＋", color = Palette.muted, fontSize = 14.sp, maxLines = 1, softWrap = false,
+                modifier = Modifier.clip(rounded(10)).border(1.dp, Palette.line, rounded(10))
+                    .clickable { if (canAdd.size == 1) onNew(canAdd.first()) else pick = true }
+                    .padding(horizontal = 14.dp, vertical = if (compact) 5.dp else 8.dp),
+            )
+            DropdownMenu(pick, { pick = false }) {
+                canAdd.forEach { m ->
+                    DropdownMenuItem(text = { Text(stringResource(R.string.main_new_mod_on, m.label)) }, onClick = { pick = false; onNew(m) })
+                }
+            }
+        }
     }
 }
 
@@ -388,7 +501,12 @@ private fun SpaceHeader(h: Row_.Header, collapsed: Boolean, onAddTab: (() -> Uni
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun TerminalRow(t: Terminal, selected: Boolean, padCursor: Boolean, onOpen: () -> Unit, onInterrupt: () -> Unit, detail: String? = null, dense: Boolean = false) {
+private fun TerminalRow(
+    t: Terminal, selected: Boolean, padCursor: Boolean, onOpen: () -> Unit, onInterrupt: () -> Unit,
+    detail: String? = null, dense: Boolean = false,
+    /** Its computer isn't connected: what it last said, dimmed. */
+    offline: Boolean = false,
+) {
     var menu by remember { mutableStateOf(false) }
     val bg = when {
         selected -> Palette.surface3
@@ -404,6 +522,7 @@ private fun TerminalRow(t: Terminal, selected: Boolean, padCursor: Boolean, onOp
                 .background(bg)
                 .then(if (padCursor) Modifier.border(2.dp, Palette.accent, rounded(10)) else Modifier)
                 .combinedClickable(onClick = onOpen, onLongClick = { menu = true })
+                .then(if (offline) Modifier.alpha(0.5f) else Modifier)
                 .padding(horizontal = 12.dp, vertical = if (dense) 6.dp else 9.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
@@ -412,7 +531,7 @@ private fun TerminalRow(t: Terminal, selected: Boolean, padCursor: Boolean, onOp
             Column(Modifier.weight(1f)) {
                 Text(t.displayName, maxLines = 1, overflow = TextOverflow.Ellipsis, fontWeight = FontWeight.Medium)
                 val line = detail ?: t.status?.msg?.takeIf { it.isNotBlank() }
-                    ?: (t.foreground?.cwd ?: t.cwd).replace(Regex("^/Users/[^/]+"), "~")
+                    ?: (t.foreground?.cwd ?: t.cwd).replace(Regex("^/(Users|home)/[^/]+"), "~")
                 Text(line, color = Palette.muted, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
             Spacer(Modifier.width(8.dp))
@@ -436,31 +555,47 @@ private fun TerminalRow(t: Terminal, selected: Boolean, padCursor: Boolean, onOp
     }
 }
 
-/** The link line; a tap lists the saved servers to switch to, and one more to add. */
+/**
+ * The link line under the title. One computer: how its link is. Several: how many are connected.
+ * A tap lists them, each with its state, to open its settings, and one more to add.
+ */
 @Composable
-private fun ServerLine(
-    link: LinkState,
-    servers: List<app.rebanho.data.HostConfig>,
-    active: String?,
-    onSwitch: (String) -> Unit,
-    onAdd: () -> Unit,
-) {
+private fun ServerLine(herd: Herd, onEdit: (String) -> Unit, onAdd: () -> Unit) {
     var open by remember { mutableStateOf(false) }
     Box {
         Row(
             Modifier.clip(rounded(6)).clickable { open = true }.padding(end = 4.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            // A name the person gave tells two servers on one Mac apart; without one, the Mac's name.
-            Box(Modifier.weight(1f, fill = false)) { LinkLine(link, servers.firstOrNull { it.id == active }?.name) }
-            Icon(Icons.Default.ArrowDropDown, stringResource(R.string.main_switch_server), tint = Palette.muted, modifier = Modifier.size(18.dp))
+            Box(Modifier.weight(1f, fill = false)) {
+                val one = herd.machines.singleOrNull()
+                if (one != null) LinkLine(one.link, one.server.name)
+                else {
+                    val n = herd.connected.size
+                    val all = herd.machines.size
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        StatusDot(if (herd.machines.any { it.link is LinkState.Connecting }) "working" else null, 8.dp)
+                        Spacer(Modifier.padding(4.dp))
+                        Text(
+                            stringResource(R.string.main_computers_connected, n, all), fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                            color = when (n) { all -> Palette.accent; 0 -> Palette.error; else -> Palette.blocked },
+                        )
+                    }
+                }
+            }
+            Icon(Icons.Default.ArrowDropDown, stringResource(R.string.main_servers), tint = Palette.muted, modifier = Modifier.size(18.dp))
         }
         DropdownMenu(open, { open = false }) {
-            servers.forEach { sv ->
+            herd.machines.forEach { m ->
                 DropdownMenuItem(
-                    text = { Text(sv.label, fontWeight = if (sv.id == active) FontWeight.SemiBold else FontWeight.Normal) },
-                    leadingIcon = { if (sv.id == active) Icon(Icons.Default.Check, null, tint = Palette.accent) else Spacer(Modifier.size(24.dp)) },
-                    onClick = { open = false; onSwitch(sv.id) },
+                    text = {
+                        Column {
+                            Text(m.label, fontWeight = FontWeight.Medium)
+                            LinkLine(m.link, m.label, small = true)
+                        }
+                    },
+                    leadingIcon = { Icon(Icons.Default.Computer, null, tint = if (m.link is LinkState.Connected) Palette.accent else Palette.muted) },
+                    onClick = { open = false; onEdit(m.id) },
                 )
             }
             DropdownMenuItem(

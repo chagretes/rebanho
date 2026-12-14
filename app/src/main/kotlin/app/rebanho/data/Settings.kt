@@ -103,6 +103,7 @@ class Settings(private val context: Context) {
         servers = rest
         if (activeServer == id) activeServer = rest.firstOrNull()?.id
         prefs.edit().remove("lastTerminal:$id").apply()
+        if (lastTerminal?.let(::keyServer) == id) prefs.edit().remove("lastTerminalKey").apply()
     }
 
     /** The device's Ed25519 key, made once and kept in no-backup app storage. */
@@ -132,10 +133,12 @@ class Settings(private val context: Context) {
         get() = prefs.getBoolean("immersive", false)
         set(v) = prefs.edit().putBoolean("immersive", v).apply()
 
-    /** The terminal last open on the active server. */
+    /** The terminal last open, as a [termKey] (computer and address); older installs kept one per server. */
     var lastTerminal: String?
-        get() = prefs.getString("lastTerminal:${host.id}", null) ?: prefs.getString("lastTerminal", null).takeIf { host.id == "s1" }
-        set(v) = prefs.edit().putString("lastTerminal:${host.id}", v).apply()
+        get() = prefs.getString("lastTerminalKey", null)
+            ?: (prefs.getString("lastTerminal:${host.id}", null) ?: prefs.getString("lastTerminal", null).takeIf { host.id == "s1" })
+                ?.let { termKey(host.id, it) }
+        set(v) = prefs.edit().putString("lastTerminalKey", v).apply()
 
     /** How often each smart key was used, per program profile: "claude:esc" -> 12. */
     /** Sidebar: whether the spaces tree shows, and the share of height it takes over the agents list. */

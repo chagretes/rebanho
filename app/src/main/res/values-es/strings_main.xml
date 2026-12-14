@@ -149,4 +149,10 @@
     <string name="main_password_refused">El ordenador no aceptó ese usuario y contraseña. Revísalos o añade la clave a mano.</string>
     <string name="main_authorize_failed">No se pudo añadir la clave: %1$s</string>
     <string name="main_step_authorize_title">Autoriza este móvil</string>
+    <string name="main_link_offline">Dejó de intentar · %1$s</string>
+    <string name="main_try_again">Reintentar</string>
+    <string name="main_computers_connected">%1$d de %2$d computadoras conectadas</string>
+    <string name="main_machine_no_terminals">Ninguna terminal activa</string>
+    <string name="main_new_mod_on">Nuevo mod en %1$s</string>
+    <string name="main_new_space_on">Nuevo space en %1$s</string>
 </resources>

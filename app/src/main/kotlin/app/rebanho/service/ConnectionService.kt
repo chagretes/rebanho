@@ -21,7 +21,6 @@ import app.rebanho.data.LinkState
 import app.rebanho.protocol.FleetState
 import app.rebanho.ui.MainActivity
 import kotlinx.coroutines.Job
-import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.launch
 
 /**
@@ -44,24 +43,33 @@ class ConnectionService : Service() {
         app.repo.start()
         watch?.cancel()
         watch = app.scope.launch {
-            combine(app.repo.link, app.repo.fleet) { link, fleet -> link to fleet }.collect { (link, fleet) ->
+            app.repo.herd.collect { herd ->
                 if (app.inForeground) {
                     stopSelf()
                     return@collect
                 }
-                val text = when (link) {
-                    is LinkState.Connected -> {
-                        val waiting = fleet.attention.size
-                        val working = fleet.terminals.count { it.statusWord == "working" }
+                val links = herd.machines.map { it.link }
+                // Every computer gave up (or waits on a question): nothing to keep alive until the app opens.
+                if (links.isNotEmpty() && links.none { it is LinkState.Connected || it is LinkState.Connecting || it is LinkState.Failed }) {
+                    stopSelf()
+                    return@collect
+                }
+                val connected = herd.connected
+                val text = when {
+                    connected.isNotEmpty() -> {
+                        val terminals = connected.flatMap { it.fleet.terminals }
+                        val waiting = connected.sumOf { it.fleet.attention.size }
+                        val working = terminals.count { it.statusWord == "working" }
                         buildString {
-                            append(L10n.plural(R.plurals.core_notif_terminals, fleet.terminals.size))
+                            if (herd.machines.size > 1) append(L10n.str(R.string.core_notif_computers, connected.size, herd.machines.size)).append(" · ")
+                            append(L10n.plural(R.plurals.core_notif_terminals, terminals.size))
                             if (working > 0) append(" · ").append(L10n.plural(R.plurals.core_notif_working, working))
                             if (waiting > 0) append(" · ").append(L10n.plural(R.plurals.core_notif_waiting, waiting))
                         }
                     }
-                    is LinkState.Connecting -> L10n.str(R.string.core_notif_connecting)
-                    is LinkState.Failed -> L10n.str(R.string.core_notif_failed, link.message)
-                    else -> L10n.str(R.string.core_notif_disconnected)
+                    links.any { it is LinkState.Connecting } -> L10n.str(R.string.core_notif_connecting)
+                    else -> (links.firstOrNull { it is LinkState.Failed } as? LinkState.Failed)?.let { L10n.str(R.string.core_notif_failed, it.message) }
+                        ?: L10n.str(R.string.core_notif_disconnected)
                 }
                 getSystemService(NotificationManager::class.java).notify(ID, build(app, text))
             }
@@ -91,7 +99,8 @@ class ConnectionService : Service() {
 
 /** Raises a notification when an agent blocks, errors, or finishes while you are away. */
 class Notifier(private val context: Context) {
-    fun onStatusChange(change: FleetState.Change.StatusChanged) {
+    /** [where]: the computer's name, when there is more than one. [key]: the terminal to open. */
+    fun onStatusChange(change: FleetState.Change.StatusChanged, key: String, where: String?) {
         val t = change.terminal
         val (title, text) = when (change.to) {
             "blocked" -> L10n.str(R.string.core_notif_blocked_title, t.displayName) to (t.status?.msg?.takeIf { it.isNotBlank() } ?: when (t.status?.kind) {
@@ -115,10 +124,11 @@ class Notifier(private val context: Context) {
             .setAutoCancel(true)
             .setCategory(NotificationCompat.CATEGORY_MESSAGE)
             .setPriority(if (change.to == "done") NotificationCompat.PRIORITY_DEFAULT else NotificationCompat.PRIORITY_HIGH)
-            .setContentIntent(openApp(context, t.address))
+            .apply { if (where != null) setSubText(where) }
+            .setContentIntent(openApp(context, key))
             .setGroup("agents")
             .build()
-        NotificationManagerCompat.from(context).notify(t.address.hashCode(), n)
+        NotificationManagerCompat.from(context).notify(key.hashCode(), n)
     }
 
     fun clearAll() {

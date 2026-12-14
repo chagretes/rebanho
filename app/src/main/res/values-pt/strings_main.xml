@@ -149,4 +149,10 @@
     <string name="main_password_refused">O computador não aceitou esse usuário e senha. Confira, ou adicione a chave à mão.</string>
     <string name="main_authorize_failed">Não deu para adicionar a chave: %1$s</string>
     <string name="main_step_authorize_title">Autorize este celular</string>
+    <string name="main_link_offline">Parou de tentar · %1$s</string>
+    <string name="main_try_again">Tentar de novo</string>
+    <string name="main_computers_connected">%1$d de %2$d computadores conectados</string>
+    <string name="main_machine_no_terminals">Nenhum terminal vivo</string>
+    <string name="main_new_mod_on">Novo mod em %1$s</string>
+    <string name="main_new_space_on">Novo space em %1$s</string>
 </resources>

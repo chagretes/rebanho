@@ -145,4 +145,10 @@
     <string name="main_password_refused">Der Computer hat Benutzer und Passwort abgelehnt. Prüfe sie oder trage den Schlüssel von Hand ein.</string>
     <string name="main_authorize_failed">Schlüssel konnte nicht eingetragen werden: %1$s</string>
     <string name="main_step_authorize_title">Dieses Handy autorisieren</string>
+    <string name="main_link_offline">Keine weiteren Versuche · %1$s</string>
+    <string name="main_try_again">Erneut versuchen</string>
+    <string name="main_computers_connected">%1$d von %2$d Computern verbunden</string>
+    <string name="main_machine_no_terminals">Keine aktiven Terminals</string>
+    <string name="main_new_mod_on">Neuer Mod auf %1$s</string>
+    <string name="main_new_space_on">Neuer Space auf %1$s</string>
 </resources>
