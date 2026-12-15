@@ -1,0 +1,1 @@
+• Ein Computer, den auch ein anderer gespeicherter Computer erreicht (herdrs „machine add"), zeigt seine Terminals und Agenten nicht mehr doppelt.

@@ -1,0 +1,1 @@
+• Un ordinateur qu'un autre ordinateur enregistré atteint aussi (« machine add » de herdr) n'affiche plus ses terminaux et agents en double.

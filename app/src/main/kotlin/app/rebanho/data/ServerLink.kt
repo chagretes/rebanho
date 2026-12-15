@@ -44,6 +44,10 @@ data class Machine(
     val mods: List<ModInfo> = emptyList(),
     /** Where the mods live there and whether the kit is there (null until the first listing). */
     val modsHome: ModListing? = null,
+    /** This core's permanent id (from hello), to tell when two saved servers reach the same one. */
+    val coreId: String? = null,
+    /** Computers this core reaches itself, name → core id: their terminals show up as `name/t7`. */
+    val remotes: Map<String, String> = emptyMap(),
 ) {
     val id get() = server.id
     val label get() = server.label
@@ -108,7 +112,13 @@ class ServerLink(
     }
 
     fun refreshMods() {
-        val ssh = _state.value.connection?.ssh ?: return
+        val conn = _state.value.connection ?: return
+        val ssh = conn.ssh
+        scope.launch(Dispatchers.IO) {
+            // Machines added there since: their terminals are relayed (`name/t7`).
+            runCatching { conn.api.machines().associate { it.name to it.id } }
+                .onSuccess { r -> _state.update { if (it.remotes == r) it else it.copy(remotes = r) } }
+        }
         scope.launch(Dispatchers.IO) {
             runCatching {
                 var listing = app.rebanho.mods.ModHost.list(ssh)
@@ -261,8 +271,16 @@ class ServerLink(
             layout = runCatching { api.herdrAppLayout() }.getOrNull()
             publish(fleet, layout)
 
+            val remotes = runCatching { api.machines().associate { it.name to it.id } }.getOrNull()
             generation++
-            _state.update { it.copy(connection = Connection(generation, api, hello.core.name, ssh), link = LinkState.Connected(hello.core.name)) }
+            _state.update {
+                it.copy(
+                    connection = Connection(generation, api, hello.core.name, ssh),
+                    link = LinkState.Connected(hello.core.name),
+                    coreId = hello.core.id.ifBlank { null },
+                    remotes = remotes ?: it.remotes,
+                )
+            }
             refreshMods()
 
             var layoutJob: Job? = null

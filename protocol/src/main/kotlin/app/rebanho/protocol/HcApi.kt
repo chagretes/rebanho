@@ -18,6 +18,12 @@ class HcApi(val conn: HcConnection) {
         return HcJson.decodeFromJsonElement<ListResult>(r).terminals
     }
 
+    /** The other computers this core reaches (`machine add`). */
+    suspend fun machines(): List<MachineView> {
+        val r = conn.call("machine.list", JsonObject(emptyMap()))
+        return HcJson.decodeFromJsonElement<MachineListResult>(r).machines
+    }
+
     suspend fun get(terminal: String): Terminal {
         val r = conn.call("terminal.get", buildJsonObject { put("terminal", terminal) })
         return HcJson.decodeFromJsonElement(Terminal.serializer(), r)

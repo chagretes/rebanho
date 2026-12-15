@@ -93,6 +93,13 @@ data class HelloResult(
 @Serializable
 data class ListResult(val terminals: List<Terminal> = emptyList())
 
+/** Another computer this core reaches; its terminals show up here as `name/t7`. */
+@Serializable
+data class MachineView(val name: String = "", val id: String = "", val host: String = "", val state: String = "")
+
+@Serializable
+data class MachineListResult(val machines: List<MachineView> = emptyList())
+
 @Serializable
 data class SubscribeResult(val seq: Long, val terminals: List<Terminal> = emptyList(), val channel: Long? = null)
 

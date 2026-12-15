@@ -1,0 +1,1 @@
+• A computer that another saved computer also reaches (herdr's "machine add") no longer shows its terminals and agents twice.

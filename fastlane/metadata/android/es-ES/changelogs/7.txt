@@ -1,0 +1,1 @@
+• Un ordenador al que también llega otro ordenador guardado ("machine add" de herdr) ya no muestra sus terminales y agentes dos veces.

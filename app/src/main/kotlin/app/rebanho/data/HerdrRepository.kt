@@ -97,6 +97,38 @@ class Connection(val generation: Int, val api: HcApi, val coreName: String, val 
 /** An agent's state changed on [machine]: for the notifications. */
 class AgentChange(val machine: Machine, val change: FleetState.Change.StatusChanged)
 
+/**
+ * A core lists the terminals of the computers it reaches as `name/t7`. When the app is also
+ * connected straight to that computer, those are the same terminals twice: keep the direct ones.
+ */
+fun relayedTwice(machine: Machine, address: String, direct: Set<String>): Boolean {
+    val name = address.substringBefore('/', "").ifEmpty { return false }
+    val id = machine.remotes[name] ?: return false
+    return id != machine.coreId && id in direct
+}
+
+/** Core ids of the computers connected straight now. */
+fun directCores(machines: List<Machine>) =
+    machines.filter { it.link is LinkState.Connected }.mapNotNullTo(HashSet()) { it.coreId }
+
+/** [machines] without the terminals another saved server already shows directly. */
+fun withoutRelayed(machines: List<Machine>): List<Machine> {
+    val direct = directCores(machines)
+    if (direct.isEmpty()) return machines
+    return machines.map { m ->
+        if (m.remotes.isEmpty()) return@map m
+        val hide = { t: Terminal -> relayedTwice(m, t.address, direct) }
+        if (m.fleet.terminals.none(hide)) return@map m
+        val spaces = m.fleet.spaces.mapNotNull { s ->
+            val tabs = s.tabs.mapNotNull { tab ->
+                tab.terminals.filterNot(hide).takeIf { it.isNotEmpty() }?.let { tab.copy(terminals = it) }
+            }
+            tabs.takeIf { it.isNotEmpty() }?.let { s.copy(tabs = it) }
+        }
+        m.copy(fleet = m.fleet.copy(spaces = spaces, terminals = m.fleet.terminals.filterNot(hide)))
+    }
+}
+
 /** Every saved computer at once: the dashboard shows all of them side by side. */
 data class Herd(val machines: List<Machine> = emptyList()) {
     fun machine(id: String?) = machines.firstOrNull { it.id == id }
@@ -129,7 +161,7 @@ class HerdrRepository(private val settings: Settings, private val scope: Corouti
 
     @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
     val herd: StateFlow<Herd> = links
-        .flatMapLatest { all -> if (all.isEmpty()) flowOf(Herd()) else combine(all.map { it.state }) { Herd(it.toList()) } }
+        .flatMapLatest { all -> if (all.isEmpty()) flowOf(Herd()) else combine(all.map { it.state }) { Herd(withoutRelayed(it.toList())) } }
         .stateIn(scope, SharingStarted.Eagerly, Herd())
 
     private val _servers = MutableStateFlow(settings.servers)
@@ -153,7 +185,10 @@ class HerdrRepository(private val settings: Settings, private val scope: Corouti
     private fun sync() {
         val saved = settings.servers
         val old = links.value.associateBy { it.id }
-        val next = saved.map { sv -> old[sv.id]?.also { it.update(sv) } ?: ServerLink(sv, settings, scope) { m, c -> _statusChanges.tryEmit(AgentChange(m, c)) } }
+        val next = saved.map { sv -> old[sv.id]?.also { it.update(sv) } ?: ServerLink(sv, settings, scope) { m, c ->
+            // The same agent reached directly and through another computer notifies once.
+            if (!relayedTwice(m, c.terminal.address, directCores(links.value.map { it.state.value }))) _statusChanges.tryEmit(AgentChange(m, c))
+        } }
         old.values.filter { l -> next.none { it === l } }.forEach { it.stop() }
         links.value = next
         _servers.value = saved
