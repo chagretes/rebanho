@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import base64
+import contextlib
 import json
 import time
 from dataclasses import asdict, dataclass, field
@@ -111,6 +112,7 @@ class _Turn:
     gate: str = ""  # why the wake word let it through or not (logged; never the words)
     echo_cut: bool = False  # a hint echo was cut off the front
     clock: float = field(default_factory=time.monotonic)
+    held: contextlib.ExitStack = field(default_factory=contextlib.ExitStack)  # wake.answering, while with the agent
 
     def lap(self, name: str) -> None:
         now = time.monotonic()
@@ -162,10 +164,15 @@ def _wake_gate(t: _Turn, transcript: str) -> tuple[TurnResult | None, str]:
         return result, ""
     if rest is not None:
         t.gate, transcript = "name", rest
+        t.held.enter_context(wake.answering(t.config, t.terminal))  # the name never waits
     elif transcript and wake.awake(t.config, t.terminal):
-        t.gate = "follow-up"
+        # The message before may still be with the agent and come back [ignorado]: wait for it.
+        t.held.enter_context(wake.answering(t.config, t.terminal, wake.FOLLOW_UP_WAIT_S))
+        t.lap("wait")
+        t.gate = "follow-up" if wake.awake(t.config, t.terminal) else "closed"
     else:
         t.gate = t.gate or ("no-name" if transcript else "silence")
+    if t.gate not in ("name", "follow-up"):
         return t.result("ignored"), ""
     wake.keep_alive(t.config, t.terminal)  # the person's message is activity, even before the answer comes
     return None, transcript
@@ -219,3 +226,4 @@ def run(config: Config, wav: bytes, terminal: str, lang: str) -> TurnResult:
     finally:
         if result.status != "failed":
             _log(config, result, terminal, gate=t.log_gate())
+        t.held.close()

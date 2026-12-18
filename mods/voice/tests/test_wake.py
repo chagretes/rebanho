@@ -1,3 +1,4 @@
+import threading
 import time
 
 import pytest
@@ -188,3 +189,88 @@ def test_with_the_wake_word_the_agent_is_told_how_to_dismiss_side_talk(config, h
     heard["text"] = "Cláudio, qual o status?"
     turn.run(config, SPEECH, "t3", "pt")
     assert "[ignorado]" in sent[0]
+
+
+class _AgentThinking:
+    """The agent still answering the first message: ask() blocks until the test lets it reply."""
+
+    def __init__(self, monkeypatch, first_reply):
+        self.first_reply, self.sent = first_reply, []
+        self.started, self.release = threading.Event(), threading.Event()
+        monkeypatch.setattr(agent, "ask", self.ask)
+
+    def ask(self, _terminal, prompt, *_):
+        self.sent.append(prompt)
+        if len(self.sent) == 1:
+            self.started.set()
+            assert self.release.wait(5)
+            return agent.Turn("done", self.first_reply)
+        return agent.Turn("done", "Ok.")
+
+
+def _in_background(config, heard, text):  # noqa: F811
+    heard["text"] = text
+    out = {}
+    thread = threading.Thread(target=lambda: out.update(result=turn.run(config, SPEECH, "t3", "pt")))
+    thread.start()
+    return thread, out
+
+
+def test_a_follow_up_heard_while_side_talk_is_with_the_agent_waits_and_is_dropped(config, heard, monkeypatch):  # noqa: F811
+    """Two side talks in a row: the second used to reach the agent before the first came back [ignorado]."""
+    agent_ = _AgentThinking(monkeypatch, "[ignorado] música.")
+    wake.keep_alive(config, "t3")
+    first, _ = _in_background(config, heard, "letra da música tocando")
+    assert agent_.started.wait(5)
+    second, out = _in_background(config, heard, "gente falando do lado")
+    time.sleep(0.5)
+    assert second.is_alive()  # waiting for the first answer
+    agent_.release.set()
+    first.join(5), second.join(5)
+    assert out["result"].status == "ignored" and len(agent_.sent) == 1
+    assert '"gate": "closed"' in config.turn_log.read_text() and not wake.awake(config, "t3")
+
+
+def test_after_a_real_answer_the_waiting_follow_up_goes_to_the_agent(config, heard, monkeypatch):  # noqa: F811
+    agent_ = _AgentThinking(monkeypatch, "Build verde.")
+    first, _ = _in_background(config, heard, "Cláudio, olha o build")
+    assert agent_.started.wait(5)
+    second, out = _in_background(config, heard, "e o deploy?")
+    time.sleep(0.5)
+    agent_.release.set()
+    first.join(5), second.join(5)
+    assert out["result"].status == "done" and agent_.sent[1].startswith("🎙 e o deploy?")
+
+
+def test_a_follow_up_waits_at_most_the_bound_then_goes_as_before(config, heard, monkeypatch):  # noqa: F811
+    monkeypatch.setattr(wake, "FOLLOW_UP_WAIT_S", 0.3)
+    agent_ = _AgentThinking(monkeypatch, "Ok.")
+    first, _ = _in_background(config, heard, "Cláudio, roda os testes")
+    assert agent_.started.wait(5)
+    heard["text"] = "e manda no canal"
+    assert turn.run(config, SPEECH, "t3", "pt").status == "done" and len(agent_.sent) == 2
+    agent_.release.set()
+    first.join(5)
+
+
+def test_a_message_with_the_name_never_waits(config, heard, monkeypatch):  # noqa: F811
+    agent_ = _AgentThinking(monkeypatch, "[ignorado] conversa do lado.")
+    wake.keep_alive(config, "t3")
+    first, _ = _in_background(config, heard, "conversa do lado")
+    assert agent_.started.wait(5)
+    heard["text"] = "Cláudio, para"
+    started = time.monotonic()
+    assert turn.run(config, SPEECH, "t3", "pt").status == "done"
+    assert time.monotonic() - started < 1 and agent_.sent[1].startswith("🎙 para")
+    agent_.release.set()
+    first.join(5)
+
+
+def test_the_lock_is_free_again_once_a_turn_ends(config, heard, monkeypatch):  # noqa: F811
+    _asks(monkeypatch)
+    heard["text"] = "Cláudio, olha o build"
+    turn.run(config, SPEECH, "t3", "pt")
+    with wake.answering(config, "t3") as got:
+        assert got
+    lock = config.state / "awake" / "t3.lock"
+    assert oct(lock.stat().st_mode & 0o777) == "0o600"
