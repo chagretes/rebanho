@@ -46,6 +46,8 @@ terminals run in a native emulator, with shortcuts for what you use most with ag
   terminal · L2/R2 scroll · L3 Ctrl+C · R3 back to bottom · Start shortcuts · Select dashboard.
 - **Mobile mods:** screens that you (or an agent) write in any language and that run on your
   computer. See below.
+- **Voice:** with the voice mod on a Mac, a mic key in the terminal's bar lets you talk to the
+  agent and hear a short answer, one turn at a time or as a call. See [`mods/voice/`](mods/voice/).
 - **Appearance** (palette icon on the dashboard): 17 themes (Dracula, Nord, Tokyo Night,
   Catppuccin, Gruvbox, Solarized…), any accent color, solid, gradient, aurora, pattern (sheep
   included) or photo backgrounds with blur, translucent panels, terminal font and colors, cursor,
@@ -95,6 +97,10 @@ app draws everything with its own components. There is no HTML and no UI code.
 Mobile mods are independent from the herdr desktop mods. A mod can exist only on the phone, or
 reuse a script from a desktop mod.
 
+A mod with `"voice": true` takes voice turns instead of drawing a screen (see "Voice mods" in
+`AGENTS.md`). [`mods/voice/`](mods/voice/) is one for Apple Silicon Macs: Whisper in, Kokoro out,
+installed with a few commands.
+
 ## Translations
 
 Strings live in `app/src/main/res/values*/strings_*.xml` (`values/` is English). To add a
@@ -135,7 +141,8 @@ open Rebanho.xcodeproj
 |---|---|
 | `protocol/` | herdr-core JSON-RPC, SSH (JSch), models, link and image detection. Pure Kotlin, testable on the JVM. |
 | `terminal/` | Terminal emulator from [Termux](https://github.com/termux/termux-app) (Apache 2.0), with small changes. |
-| `app/` | Jetpack Compose UI: dashboard, terminal, image viewer, mods, gamepad, appearance. |
+| `app/` | Jetpack Compose UI: dashboard, terminal, image viewer, mods, gamepad, appearance, voice. |
+| `mods/voice/` | The voice mod for the Mac (Python): speech to text, the agent, text to speech. |
 | `art/` | Icon and logo, drawn by `art/brand.py`, which also generates the Android icon. |
 | `fastlane/` | Store listing (F-Droid) in every language. |
 

@@ -47,6 +47,8 @@ terminais rodam num emulador nativo, com atalhos para o que mais se usa com agen
   Start atalhos · Select painel.
 - **Mods do celular:** telas que você (ou um agente) escreve em qualquer linguagem e que rodam no
   computador. Veja abaixo.
+- **Voz:** com o mod de voz num Mac, uma tecla de microfone na barra do terminal deixa você falar
+  com o agente e ouvir uma resposta curta, um turno por vez ou numa chamada. Veja [`mods/voice/`](mods/voice/).
 - **Aparência** (ícone de paleta no painel): 17 temas (Dracula, Nord, Tokyo Night, Catppuccin,
   Gruvbox, Solarized…), cor de destaque livre, fundo de cor, degradê, aurora, padrão (inclusive
   ovelhinhas) ou foto com desfoque, painéis translúcidos, fonte e cores do terminal, cursor,
@@ -94,6 +96,10 @@ componentes. Não há HTML nem código de interface.
 Os mods do celular são independentes dos mods do herdr desktop. Um mod pode existir só no
 celular, ou reaproveitar um script de um mod do desktop.
 
+Um mod com `"voice": true` recebe turnos de voz em vez de desenhar uma tela (veja "Voice mods" no
+`AGENTS.md`). [`mods/voice/`](mods/voice/) é um para Macs com Apple Silicon: Whisper na entrada,
+Kokoro na saída, instalado com poucos comandos.
+
 ## Idiomas
 
 O app está em inglês, português, espanhol, francês e alemão. Ele segue o idioma do celular, e dá
@@ -139,7 +145,8 @@ open Rebanho.xcodeproj
 |---|---|
 | `protocol/` | JSON-RPC do herdr-core, SSH (JSch), modelos, detecção de links e imagens. Kotlin puro, testável na JVM. |
 | `terminal/` | Emulador de terminal do [Termux](https://github.com/termux/termux-app) (Apache 2.0), com pequenas mudanças. |
-| `app/` | Interface em Jetpack Compose: painel, terminal, visualizador de imagens, mods, controle. |
+| `app/` | Interface em Jetpack Compose: painel, terminal, visualizador de imagens, mods, controle, voz. |
+| `mods/voice/` | O mod de voz para o Mac (Python): fala para texto, o agente, texto para fala. |
 | `art/` | Ícone e logo, desenhados por `art/brand.py`, que também gera o ícone do Android. |
 
 ## Licença
