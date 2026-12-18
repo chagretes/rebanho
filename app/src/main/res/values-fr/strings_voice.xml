@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="voice_cd_mic">Voix (toucher : appel · maintenir : menu)</string>
+    <string name="voice_listening">J’écoute…</string>
+    <string name="voice_thinking">Réflexion…</string>
+    <string name="voice_replay">Réécouter</string>
+    <string name="voice_close">Fermer</string>
+    <string name="voice_no_permission">Rebanho a besoin du micro pour vous entendre</string>
+    <string name="voice_failed">La voix a échoué : %1$s</string>
+    <string name="voice_call">Appeler</string>
+    <string name="voice_hang_up">Raccrocher</string>
+    <string name="voice_once">Dire une chose</string>
+    <string name="voice_language">Langue : %1$s</string>
+    <string name="voice_not_heard">Pas compris</string>
+    <string name="voice_no_mod">Cet ordinateur n’a pas le mod de voix</string>
+    <string name="voice_call_on">En appel</string>
+    <string name="voice_channel">Appel vocal</string>
+    <string name="voice_call_title">Appel vocal avec l’agent</string>
+    <string name="voice_mute">Muet</string>
+    <string name="voice_unmute">Réactiver le micro</string>
+    <string name="voice_muted">Muet</string>
+    <string name="voice_call_muted">Appel vocal (muet)</string>
+    <string name="voice_pause">Pause : %1$s</string>
+    <string name="voice_pause_short">courte 1,2 s</string>
+    <string name="voice_pause_normal">normale 2 s</string>
+    <string name="voice_pause_long">longue 3 s</string>
+    <string name="voice_speaking_skip">Je parle… touchez pour passer</string>
+    <string name="voice_history">Dernières réponses</string>
+    <string name="voice_news">Nouvelle</string>
+    <string name="voice_merged">fusionné avec le suivant</string>
+    <string name="voice_audio">Audio : %1$s</string>
+    <string name="voice_audio_auto">Automatique</string>
+    <string name="voice_audio_bluetooth">Bluetooth (appel)</string>
+    <string name="voice_audio_internal">Interne (micro et haut-parleur du téléphone)</string>
+</resources>

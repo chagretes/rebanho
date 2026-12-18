@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="voice_cd_mic">Sprache (tippen: Anruf · halten: Menü)</string>
+    <string name="voice_listening">Höre zu…</string>
+    <string name="voice_thinking">Denke nach…</string>
+    <string name="voice_replay">Nochmal hören</string>
+    <string name="voice_close">Schließen</string>
+    <string name="voice_no_permission">Rebanho braucht das Mikrofon, um dich zu hören</string>
+    <string name="voice_failed">Sprache fehlgeschlagen: %1$s</string>
+    <string name="voice_call">Anrufen</string>
+    <string name="voice_hang_up">Auflegen</string>
+    <string name="voice_once">Einmal sprechen</string>
+    <string name="voice_language">Sprache: %1$s</string>
+    <string name="voice_not_heard">Nicht verstanden</string>
+    <string name="voice_no_mod">Dieser Computer hat keinen Sprach-Mod</string>
+    <string name="voice_call_on">Im Anruf</string>
+    <string name="voice_channel">Sprachanruf</string>
+    <string name="voice_call_title">Sprachanruf mit dem Agenten</string>
+    <string name="voice_mute">Stumm</string>
+    <string name="voice_unmute">Stumm aus</string>
+    <string name="voice_muted">Stumm</string>
+    <string name="voice_call_muted">Sprachanruf (stumm)</string>
+    <string name="voice_pause">Pause: %1$s</string>
+    <string name="voice_pause_short">kurz 1,2 s</string>
+    <string name="voice_pause_normal">normal 2 s</string>
+    <string name="voice_pause_long">lang 3 s</string>
+    <string name="voice_speaking_skip">Spreche… tippen zum Überspringen</string>
+    <string name="voice_history">Letzte Antworten</string>
+    <string name="voice_news">Neuigkeit</string>
+    <string name="voice_merged">mit dem nächsten zusammengelegt</string>
+    <string name="voice_audio">Audio: %1$s</string>
+    <string name="voice_audio_auto">Automatisch</string>
+    <string name="voice_audio_bluetooth">Bluetooth (Anruf)</string>
+    <string name="voice_audio_internal">Intern (Mikrofon und Lautsprecher des Telefons)</string>
+</resources>

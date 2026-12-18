@@ -8,6 +8,7 @@ import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.intOrNull
 import kotlinx.serialization.json.jsonObject
@@ -25,6 +26,8 @@ data class ModInfo(
     val run: List<String>,
     /** Seconds between automatic refreshes while the mod is on screen; 0 = only on request. */
     val refresh: Int,
+    /** `"voice": true`: the mod takes voice turns (audio in, spoken answer out); terminals get a mic. */
+    val voice: Boolean = false,
 )
 
 /** The mods folder on the Mac: where it is, the kit version written there (null: not set up), the mods. */
@@ -58,6 +61,7 @@ object ModHost {
                     run = (o["run"] as? JsonArray)?.mapNotNull { (it as? JsonPrimitive)?.contentOrNull }
                         ?: listOf("python3", "-I", "main.py"),
                     refresh = (o["refresh"] as? JsonPrimitive)?.intOrNull ?: 0,
+                    voice = (o["voice"] as? JsonPrimitive)?.booleanOrNull ?: false,
                 )
             } catch (e: Exception) {
                 ModInfo(name, name, "⚠", L10n.str(R.string.mods_err_invalid_json, e.message ?: ""), emptyList(), 0)

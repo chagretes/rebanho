@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="voice_cd_mic">Voz (toque: chamada · segure: menu)</string>
+    <string name="voice_listening">Ouvindo…</string>
+    <string name="voice_thinking">Pensando…</string>
+    <string name="voice_replay">Ouvir de novo</string>
+    <string name="voice_close">Fechar</string>
+    <string name="voice_no_permission">O Rebanho precisa do microfone para te ouvir</string>
+    <string name="voice_failed">A voz falhou: %1$s</string>
+    <string name="voice_call">Ligar</string>
+    <string name="voice_hang_up">Desligar</string>
+    <string name="voice_once">Falar uma vez</string>
+    <string name="voice_language">Idioma: %1$s</string>
+    <string name="voice_not_heard">Não entendi</string>
+    <string name="voice_no_mod">Este computador não tem o mod de voz</string>
+    <string name="voice_call_on">Em chamada</string>
+    <string name="voice_channel">Chamada de voz</string>
+    <string name="voice_call_title">Chamada de voz com o agente</string>
+    <string name="voice_mute">Mudo</string>
+    <string name="voice_unmute">Tirar do mudo</string>
+    <string name="voice_muted">Mudo</string>
+    <string name="voice_call_muted">Chamada de voz (mudo)</string>
+    <string name="voice_pause">Pausa: %1$s</string>
+    <string name="voice_pause_short">curta 1,2 s</string>
+    <string name="voice_pause_normal">normal 2 s</string>
+    <string name="voice_pause_long">longa 3 s</string>
+    <string name="voice_speaking_skip">Falando… toque para pular</string>
+    <string name="voice_history">Últimas respostas</string>
+    <string name="voice_news">Novidade</string>
+    <string name="voice_merged">juntei com a próxima</string>
+    <string name="voice_audio">Áudio: %1$s</string>
+    <string name="voice_audio_auto">Automático</string>
+    <string name="voice_audio_bluetooth">Bluetooth (chamada)</string>
+    <string name="voice_audio_internal">Interno (microfone e alto-falante do celular)</string>
+</resources>

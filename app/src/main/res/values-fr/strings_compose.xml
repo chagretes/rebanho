@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="compose_open">Écrire un message</string>
+    <string name="compose_hint">Message pour le terminal…</string>
+    <string name="compose_send">Envoyer</string>
+    <string name="compose_attach">Joindre une image</string>
+</resources>
