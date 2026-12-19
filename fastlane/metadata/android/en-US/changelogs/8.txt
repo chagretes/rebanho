@@ -1,0 +1,2 @@
+• Voice mode: with a voice mod on the computer, a mic key in the terminal's bar lets you talk to the agent and hear a short answer, one turn at a time or as a call.
+• mods/voice: a voice mod for Apple Silicon Macs (Whisper in, Kokoro out), installed with a few commands.

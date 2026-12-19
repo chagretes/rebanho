@@ -1,0 +1,2 @@
+• Sprachmodus: Mit einem Sprach-Mod auf dem Computer lässt eine Mikrofontaste in der Terminalleiste dich mit dem Agenten sprechen und eine kurze Antwort hören, Runde für Runde oder als Anruf.
+• mods/voice: ein Sprach-Mod für Macs mit Apple Silicon (Whisper hört zu, Kokoro spricht), mit wenigen Befehlen installiert.

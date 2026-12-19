@@ -1,0 +1,2 @@
+• Modo de voz: com um mod de voz no computador, uma tecla de microfone na barra do terminal deixa você falar com o agente e ouvir uma resposta curta, um turno por vez ou como uma ligação.
+• mods/voice: um mod de voz para Macs com Apple Silicon (Whisper para ouvir, Kokoro para falar), instalado com poucos comandos.

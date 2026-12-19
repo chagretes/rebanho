@@ -1,0 +1,2 @@
+• Mode vocal : avec un mod vocal sur l'ordinateur, une touche micro dans la barre du terminal permet de parler à l'agent et d'entendre une réponse courte, un tour à la fois ou comme un appel.
+• mods/voice : un mod vocal pour les Mac Apple Silicon (Whisper pour écouter, Kokoro pour parler), installé en quelques commandes.
