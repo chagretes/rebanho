@@ -133,6 +133,21 @@ class Settings(private val context: Context) {
         get() = prefs.getBoolean("immersive", false)
         set(v) = prefs.edit().putBoolean("immersive", v).apply()
 
+    /** Where a call's audio goes (voice.AudioMode name): Interno (phone mic and speaker) by default. */
+    var voiceAudio: String
+        get() = prefs.getString("voiceAudio", "INTERNAL") ?: "INTERNAL"
+        set(v) = prefs.edit().putString("voiceAudio", v).apply()
+
+    /** How long a pause ends a voice turn, in ms: 1200 (short), 2000 (normal), 3000 (long). */
+    var voicePauseMs: Int
+        get() = prefs.getInt("voicePauseMs2", 2_000)
+        set(v) = prefs.edit().putInt("voicePauseMs2", v).apply()
+
+    /** The language spoken to the voice mod, `pt` or `en`: pinned, so a short clip can't flip it. */
+    var voiceLang: String
+        get() = prefs.getString("voiceLang", "pt") ?: "pt"
+        set(v) = prefs.edit().putString("voiceLang", v).apply()
+
     /** The terminal last open, as a [termKey] (computer and address); older installs kept one per server. */
     var lastTerminal: String?
         get() = prefs.getString("lastTerminalKey", null)

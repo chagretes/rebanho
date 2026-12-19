@@ -21,6 +21,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
@@ -30,6 +31,7 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.ContentPaste
 import androidx.compose.material.icons.filled.Fullscreen
 import androidx.compose.material.icons.filled.FullscreenExit
+import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Image
 import androidx.compose.material.icons.filled.Keyboard
 import androidx.compose.material.icons.filled.PhotoCamera
@@ -80,6 +82,10 @@ import app.rebanho.term.Profile
 import app.rebanho.term.RemoteTerminal
 import app.rebanho.term.SmartKey
 import app.rebanho.term.SmartKeys
+import app.rebanho.voice.VoiceEngine
+import app.rebanho.voice.MuteKey
+import app.rebanho.voice.VoiceKey
+import app.rebanho.voice.VoiceStrip
 import com.termux.terminal.KeyHandler
 import com.termux.view.TerminalView
 import kotlinx.coroutines.Dispatchers
@@ -101,6 +107,8 @@ class TerminalHandle {
 fun TerminalPane(
     terminal: Terminal,
     connection: Connection?,
+    /** The computer's id when it has a voice mod: the shortcut bar gets a mic. */
+    voiceServer: String?,
     compact: Boolean,
     immersive: Boolean,
     handle: TerminalHandle,
@@ -121,6 +129,19 @@ fun TerminalPane(
     val modifiers = remember { Modifiers().apply { onChange = { modsVersion++ } } }
     var sending by remember { mutableStateOf(false) }
     var imageMenu by remember { mutableStateOf(false) }
+    val voice = remember(voiceServer, terminal.address) { voiceServer?.let { VoiceEngine.of(context, it, terminal.address) } }
+    // A single turn ends with the screen; a call goes on in the background (its own service).
+    val lifecycle = androidx.lifecycle.compose.LocalLifecycleOwner.current.lifecycle
+    DisposableEffect(voice, lifecycle) {
+        val stopTurn = androidx.lifecycle.LifecycleEventObserver { _, e ->
+            if (e == androidx.lifecycle.Lifecycle.Event.ON_STOP && voice?.inCall == false) voice.hangUp()
+        }
+        lifecycle.addObserver(stopTurn)
+        onDispose {
+            lifecycle.removeObserver(stopTurn)
+            if (voice?.inCall == false) voice.hangUp()
+        }
+    }
     val focus = remember { FocusRequester() }
 
     // An image path tapped in the terminal, shown full screen (read from the Mac over SSH).
@@ -192,6 +213,9 @@ fun TerminalPane(
         handle.bottom = { client.view?.scrollToBottom() }
     }
 
+    var composeOpen by remember(terminal.address) { mutableStateOf(false) }
+    var draft by remember(terminal.address) { mutableStateOf("") }
+
     fun sendImage(uri: Uri) {
         val conn = connection ?: return
         sending = true
@@ -201,7 +225,9 @@ fun TerminalPane(
                     val prepared = ImageSender.prepare(context.contentResolver, uri)
                     ImageSender.send(conn.api, terminal.address, prepared)
                 }
-                remote?.paste("$path ")
+                // Writing a message: the path goes into it; otherwise straight into the terminal.
+                if (composeOpen) draft = listOf(draft.trimEnd(), path).filter { it.isNotEmpty() }.joinToString(" ") + " "
+                else remote?.paste("$path ")
                 Toast.makeText(context, L10n.str(R.string.main_image_sent), Toast.LENGTH_SHORT).show()
             } catch (e: Exception) {
                 Toast.makeText(context, L10n.str(R.string.main_send_failed, e.message?.let(::describeSshMessage) ?: e.javaClass.simpleName), Toast.LENGTH_LONG).show()
@@ -210,6 +236,33 @@ fun TerminalPane(
             }
         }
     }
+    fun sendDraft() {
+        val api = connection?.api ?: return
+        val text = draft.trim()
+        if (text.isEmpty()) return
+        sending = true
+        scope.launch {
+            try {
+                withContext(Dispatchers.IO) { api.send(terminal.address, text) }
+                draft = ""
+                composeOpen = false
+            } catch (e: Exception) {
+                Toast.makeText(context, L10n.str(R.string.main_send_failed, e.message?.let(::describeSshMessage) ?: e.javaClass.simpleName), Toast.LENGTH_LONG).show()
+            } finally {
+                sending = false
+            }
+        }
+    }
+    if (composeOpen) {
+        ComposeSheet(
+            draft, sending,
+            ComposeActions(
+                onDraft = { draft = it }, onGallery = onPickImage, onCamera = onTakePhoto,
+                onSend = ::sendDraft, onDismiss = { composeOpen = false },
+            ),
+        )
+    }
+
     LaunchedEffect(pendingImage, remote, state?.value) {
         val uri = pendingImage ?: return@LaunchedEffect
         if (state?.value == RemoteTerminal.State.Live) {
@@ -228,16 +281,19 @@ fun TerminalPane(
 
     val look = Looks.state.value
     Column(Modifier.fillMaxSize()) {
-        if (!immersive || compact.not()) {
-            TopBar(
-                terminal, profile, compact, immersive, sending, onBack, onToggleImmersive,
+        // Full screen: the terminal alone, with only the shortcut bar (its ⛶ key comes back from here).
+        if (!immersive) {
+            val actions = TopBarActions(
+                onBack = onBack,
+                onToggleImmersive = onToggleImmersive,
                 onImage = { imageMenu = true },
                 onKeyboard = {
-                    val v = client.view ?: return@TopBar
+                    val v = client.view ?: return@TopBarActions
                     v.requestFocus()
                     context.getSystemService(InputMethodManager::class.java).toggleSoftInput(InputMethodManager.SHOW_IMPLICIT, 0)
                 },
-            ) {
+            )
+            TopBar(terminal, profile, compact, immersive, sending, actions) {
                 DropdownMenu(imageMenu, { imageMenu = false }) {
                     DropdownMenuItem(text = { Text(stringResource(R.string.main_gallery)) }, leadingIcon = { Icon(Icons.Default.PhotoLibrary, null) }, onClick = { imageMenu = false; onPickImage() })
                     DropdownMenuItem(text = { Text(stringResource(R.string.main_camera)) }, leadingIcon = { Icon(Icons.Default.PhotoCamera, null) }, onClick = { imageMenu = false; onTakePhoto() })
@@ -286,7 +342,7 @@ fun TerminalPane(
                 modifier = Modifier.fillMaxSize().padding(horizontal = 4.dp).focusRequester(focus),
             )
             // Compose keeps focus in its own tree unless asked: hand it to the terminal view.
-            LaunchedEffect(remote) {
+            LaunchedEffect(remote, immersive) {
                 runCatching { focus.requestFocus() }
                 client.view?.requestFocus()
             }
@@ -299,16 +355,82 @@ fun TerminalPane(
             if (paletteOpen) ShortcutPalette(contextKeys + SmartKeys.base, onPress = { press(it) }, onClose = onPaletteClose)
         }
 
-        KeyBar(
-            compact = compact,
-            base = SmartKeys.base,
-            context = contextKeys,
-            modifiers = modifiers,
-            modsVersion = modsVersion,
-            onPress = press,
+        voice?.let { VoiceStrip(it) }
+
+        Row(Modifier.fillMaxWidth().background(Palette.surface), verticalAlignment = Alignment.CenterVertically) {
+            // Takes what its keys need (scrolling when they don't fit), so the bar's own keys follow them.
+            Box(Modifier.weight(1f, fill = false)) {
+                KeyBar(
+                    compact = compact,
+                    base = SmartKeys.base,
+                    context = contextKeys,
+                    modifiers = modifiers,
+                    modsVersion = modsVersion,
+                    onPress = press,
+                )
+            }
+            BarKeys(voice, compact, immersive, onToggleImmersive, onCompose = { composeOpen = true })
+        }
+    }
+}
+
+/** Keys at the end of the shortcut bar, as tall as its rows: the mic (with a voice mod) and full screen. */
+@Composable
+private fun BarKeys(voice: VoiceEngine?, compact: Boolean, fullScreen: Boolean, onToggleFullScreen: () -> Unit, onCompose: () -> Unit) {
+    val row = Looks.state.value.keyHeight
+    val height = if (compact) (row * 0.86f).dp else (row * 2 + 3).dp
+    Row(Modifier.padding(end = 3.dp), horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+        when {
+            voice == null -> {}
+            // In a call on a two-row bar: mute over hang-up in the mic's column, so full screen keeps its key.
+            voice.inCall && !compact -> Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                MuteKey(voice, row.dp)
+                VoiceKey(voice, row.dp)
+            }
+            voice.inCall -> { VoiceKey(voice, height); MuteKey(voice, height) }
+            else -> VoiceKey(voice, height)
+        }
+        // Two rows: write over full screen, so the column stays as wide as one key.
+        if (compact) {
+            ComposeKey(height, onCompose)
+            FullScreenKey(fullScreen, height, onToggleFullScreen)
+        } else Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+            ComposeKey(row.dp, onCompose)
+            FullScreenKey(fullScreen, row.dp, onToggleFullScreen)
+        }
+    }
+}
+
+@Composable
+private fun ComposeKey(height: androidx.compose.ui.unit.Dp, onCompose: () -> Unit) {
+    Box(
+        Modifier.height(height).clip(rounded(7)).background(Palette.surface2)
+            .pointerInput(Unit) { detectTapGestures(onTap = { onCompose() }) }.padding(horizontal = 10.dp),
+        contentAlignment = Alignment.Center,
+    ) { Icon(Icons.Default.Edit, stringResource(R.string.compose_open), tint = Palette.text, modifier = Modifier.size(20.dp)) }
+}
+
+@Composable
+private fun FullScreenKey(fullScreen: Boolean, height: androidx.compose.ui.unit.Dp, onToggle: () -> Unit) {
+    Box(
+        Modifier.height(height).clip(rounded(7)).background(if (fullScreen) Palette.accent.copy(alpha = 0.35f) else Palette.surface2)
+            .pointerInput(Unit) { detectTapGestures(onTap = { onToggle() }) }.padding(horizontal = 10.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        Icon(
+            if (fullScreen) Icons.Default.FullscreenExit else Icons.Default.Fullscreen,
+            stringResource(R.string.main_cd_fullscreen), tint = Palette.text, modifier = Modifier.size(20.dp),
         )
     }
 }
+
+/** What the terminal's top bar buttons do; a null one hides its button. */
+private class TopBarActions(
+    val onBack: (() -> Unit)?,
+    val onToggleImmersive: () -> Unit,
+    val onImage: () -> Unit,
+    val onKeyboard: () -> Unit,
+)
 
 @Composable
 private fun TopBar(
@@ -317,17 +439,14 @@ private fun TopBar(
     compact: Boolean,
     immersive: Boolean,
     sending: Boolean,
-    onBack: (() -> Unit)?,
-    onToggleImmersive: () -> Unit,
-    onImage: () -> Unit,
-    onKeyboard: () -> Unit,
+    actions: TopBarActions,
     menus: @Composable () -> Unit,
 ) {
     Row(
         Modifier.fillMaxWidth().height(if (compact) 40.dp else 52.dp).background(Palette.surface).padding(horizontal = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        if (onBack != null) IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.main_cd_dashboard)) }
+        if (actions.onBack != null) IconButton(onClick = actions.onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.main_cd_dashboard)) }
         else Spacer(Modifier.width(8.dp))
         StatusDot(t.statusWord)
         Spacer(Modifier.width(8.dp))
@@ -342,11 +461,11 @@ private fun TopBar(
         }
         Box {
             if (sending) CircularProgressIndicator(Modifier.padding(12.dp).width(20.dp).height(20.dp), strokeWidth = 2.dp)
-            else IconButton(onClick = onImage) { Icon(Icons.Default.Image, stringResource(R.string.main_cd_send_image)) }
+            else IconButton(onClick = actions.onImage) { Icon(Icons.Default.Image, stringResource(R.string.main_cd_send_image)) }
             menus()
         }
-        IconButton(onClick = onKeyboard) { Icon(Icons.Default.Keyboard, stringResource(R.string.main_cd_keyboard)) }
-        IconButton(onClick = onToggleImmersive) {
+        IconButton(onClick = actions.onKeyboard) { Icon(Icons.Default.Keyboard, stringResource(R.string.main_cd_keyboard)) }
+        IconButton(onClick = actions.onToggleImmersive) {
             Icon(if (immersive) Icons.Default.FullscreenExit else Icons.Default.Fullscreen, stringResource(R.string.main_cd_fullscreen))
         }
     }
@@ -388,7 +507,7 @@ private fun KeyBar(
 ) {
     @Suppress("UNUSED_EXPRESSION") modsVersion // recompose on modifier change
     val keyHeight = (if (compact) Looks.state.value.keyHeight * 0.86f else Looks.state.value.keyHeight.toFloat()).dp
-    Column(Modifier.fillMaxWidth().background(Palette.surface).padding(vertical = 3.dp)) {
+    Column((if (compact) Modifier else Modifier.fillMaxWidth()).background(Palette.surface).padding(vertical = 3.dp)) {
         if (!compact) {
             Row(Modifier.fillMaxWidth().padding(horizontal = 3.dp), horizontalArrangement = Arrangement.spacedBy(3.dp)) {
                 ModKey("Ctrl", modifiers.ctrl, keyHeight, Modifier.weight(1f)) { modifiers.tapCtrl() }
@@ -404,7 +523,7 @@ private fun KeyBar(
             }
         } else {
             Row(
-                Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 3.dp),
+                Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 3.dp),
                 horizontalArrangement = Arrangement.spacedBy(3.dp),
             ) {
                 ModKey("Ctrl", modifiers.ctrl, keyHeight, Modifier.widthIn(min = 52.dp)) { modifiers.tapCtrl() }

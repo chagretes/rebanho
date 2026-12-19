@@ -114,6 +114,39 @@ phone shows.
   is enough (the example mod does this). A personal mod written in just one language is fine.
   Text that comes from elsewhere (file names, PR titles, command output) stays as it is.
 
+## Voice mods
+
+A mod with `"voice": true` in `mod.json` puts a mic key in the terminal's shortcut bar (tap: a call
+that keeps listening; hold: a menu with one turn, the language, the pause and the audio). The phone
+sends the person's speech as a request:
+
+```json
+{ "terminal": "t3", "action": { "name": "voice.turn",
+  "args": { "terminal": "t3", "lang": "pt", "audio": "<base64 WAV, 16 kHz mono 16-bit>" } } }
+```
+
+and expects `{"keep": true, "voice": {"transcript", "status", "short", "full", "audio"}}`: what was
+heard, `done` / `blocked` / `error` / `working` / `empty`, the short answer to speak, the full answer
+to read, and the short answer as a base64 WAV (16-bit PCM; empty plays nothing). On failure,
+`{"error": "..."}`. `voice.warm` (no audio) is sent ahead of a call so slow models can load. One
+voice mod per computer is used.
+
+`"status": "merged"` means this turn was answered together with the next one: the app plays nothing
+for it and shows a short note. Any other status (the Mac voice mod in `mods/voice` also uses `ignored`,
+`awake` and `news`) is handled like `done`: `audio` is played and `full` is shown.
+
+During a call the app also keeps one `voice.watch` request open, for news the agent sends on its own:
+
+```json
+{ "terminal": "t3", "action": { "name": "voice.watch",
+  "args": { "terminal": "t3", "lang": "pt", "cursor": 1234 } } }
+```
+
+Hold it until there is news (or ~25 s) and answer `{"keep": true, "cursor": 1240, "voice": {...}}`:
+`voice` is spoken like a reply (leave it out when there is none), and `cursor` is any number the app
+sends back on the next watch (leave it out to keep the old one). A mod without news can answer
+`{"keep": true}` at once; the app then waits a few seconds before asking again.
+
 ## herdr-core from a mod
 
 `hc ls --json` lists terminals: `{"terminals": [{"address", "name", "agent", "cwd", "state",

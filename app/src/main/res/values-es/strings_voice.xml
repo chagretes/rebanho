@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="voice_cd_mic">Voz (toca: llamada · mantén: menú)</string>
+    <string name="voice_listening">Escuchando…</string>
+    <string name="voice_thinking">Pensando…</string>
+    <string name="voice_replay">Escuchar otra vez</string>
+    <string name="voice_close">Cerrar</string>
+    <string name="voice_no_permission">Rebanho necesita el micrófono para oírte</string>
+    <string name="voice_failed">La voz falló: %1$s</string>
+    <string name="voice_call">Llamar</string>
+    <string name="voice_hang_up">Colgar</string>
+    <string name="voice_once">Decir una cosa</string>
+    <string name="voice_language">Idioma: %1$s</string>
+    <string name="voice_not_heard">No te entendí</string>
+    <string name="voice_no_mod">Este ordenador no tiene el mod de voz</string>
+    <string name="voice_call_on">En llamada</string>
+    <string name="voice_channel">Llamada de voz</string>
+    <string name="voice_call_title">Llamada de voz con el agente</string>
+    <string name="voice_mute">Silenciar</string>
+    <string name="voice_unmute">Activar micrófono</string>
+    <string name="voice_muted">Silenciado</string>
+    <string name="voice_call_muted">Llamada de voz (silenciada)</string>
+    <string name="voice_pause">Pausa: %1$s</string>
+    <string name="voice_pause_short">corta 1,2 s</string>
+    <string name="voice_pause_normal">normal 2 s</string>
+    <string name="voice_pause_long">larga 3 s</string>
+    <string name="voice_speaking_skip">Hablando… toca para saltar</string>
+    <string name="voice_history">Últimas respuestas</string>
+    <string name="voice_news">Novedad</string>
+    <string name="voice_merged">unido con la siguiente</string>
+    <string name="voice_audio">Audio: %1$s</string>
+    <string name="voice_audio_auto">Automático</string>
+    <string name="voice_audio_bluetooth">Bluetooth (llamada)</string>
+    <string name="voice_audio_internal">Interno (micrófono y altavoz del teléfono)</string>
+</resources>

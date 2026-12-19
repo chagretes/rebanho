@@ -1,0 +1,24 @@
+[project]
+name = "herdr-voice"
+version = "0.1.0"
+description = "Voice turns for herdr agents: Whisper large-v3-turbo (MLX) in, Kokoro v1.0 out, over the phone's own SSH link."
+requires-python = ">=3.11,<3.14"
+dependencies = [
+    "mlx-whisper>=0.4.2",
+    "kokoro-onnx>=0.4.9",
+    "numpy>=1.26",
+    # imported directly too (they also come with the two above)
+    "huggingface-hub>=0.25",
+    "onnxruntime>=1.20",
+    "phonemizer>=3.3",
+]
+
+[project.scripts]
+herdr-voice = "herdr_voice.cli:main"
+
+[dependency-groups]
+dev = ["pytest>=8"]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"

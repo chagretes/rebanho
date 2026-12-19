@@ -13,7 +13,7 @@ import app.rebanho.ssh.SshLink
  */
 object ModKit {
     /** Bump when anything in assets/modkit changes: Macs with an older kit get the new guide. */
-    const val VERSION = 2
+    const val VERSION = 3
     private val DOCS = listOf("README.md", "AGENTS.md", "CLAUDE.md")
 
     /** Agents that can be started with a task, and how. */

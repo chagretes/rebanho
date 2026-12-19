@@ -28,7 +28,12 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.displayCutout
+import androidx.compose.foundation.layout.systemBarsIgnoringVisibility
+import androidx.compose.foundation.layout.union
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
@@ -372,7 +377,10 @@ class MainActivity : ComponentActivity() {
             wide = maxWidth >= 700.dp
             val compact = maxHeight < 500.dp
             val listWidth = if (maxWidth > 1100.dp) 360.dp else 300.dp
-            val padded = if (fullScreen) Modifier.fillMaxSize().imePadding() else Modifier.fillMaxSize().safeDrawingPadding().imePadding()
+            // Out of full screen, room for the bars even when the window still thinks they're hidden
+            // (started full screen, then left it): otherwise the top bar sits under the status bar.
+            val padded = if (fullScreen) Modifier.fillMaxSize().imePadding()
+            else Modifier.fillMaxSize().windowInsetsPadding(barsAndCutout()).imePadding()
 
             val dashboard: @Composable (Modifier) -> Unit = { m ->
                 Box(m) {
@@ -431,6 +439,7 @@ class MainActivity : ComponentActivity() {
                         TerminalPane(
                             terminal = current,
                             connection = connection,
+                            voiceServer = found?.first?.takeIf { m -> m.mods.any { it.voice } }?.id,
                             compact = compact,
                             immersive = fullScreen,
                             handle = handle,
@@ -462,7 +471,10 @@ class MainActivity : ComponentActivity() {
             }
 
             Box(padded) {
-                if (wide) {
+                if (wide && fullScreen && (current != null || mod != null)) {
+                    // Full screen: the sidebar steps aside and the terminal takes all of it.
+                    terminalPane(Modifier.fillMaxSize(), false)
+                } else if (wide) {
                     Row(Modifier.fillMaxSize()) {
                         // Note 8 landscape / DeX: list and terminal side by side.
                         dashboard(Modifier.width(listWidth).fillMaxHeight())
@@ -544,3 +556,7 @@ private fun PadHelp(onClose: () -> Unit) {
         confirmButton = { TextButton(onClick = onClose) { Text(stringResource(R.string.main_got_it)) } },
     )
 }
+
+@OptIn(ExperimentalLayoutApi::class)
+@androidx.compose.runtime.Composable
+private fun barsAndCutout(): WindowInsets = WindowInsets.systemBarsIgnoringVisibility.union(WindowInsets.displayCutout)
