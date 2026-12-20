@@ -1,0 +1,2 @@
+• Sprachmodus in jedem Terminal: ein Computer mit dem Sprach-Mod reicht. Bei den anderen hört und spricht er, und die App bringt die Frage zum Agenten und liest die Antwort vom Bildschirm.
+• Das Aktivierungswort und gesprochene Neuigkeiten gibt es weiterhin nur auf dem Computer mit dem Mod.

@@ -1,0 +1,2 @@
+• Modo de voz em todos os terminais: basta um computador com o mod de voz. Nos outros, ele ouve e fala, e o app leva a pergunta ao agente e lê a resposta na tela.
+• A palavra de ativação e as novidades faladas continuam só no computador com o mod.

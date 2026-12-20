@@ -87,10 +87,8 @@ class VoiceEngine private constructor(
     /** Until then barge-in needs strict speech: the echo canceller's tail after an answer. */
     @Volatile private var strictUntil = 0L
 
-    private fun client(): VoiceClient? {
-        val m = RebanhoApp.instance.repo.herd.value.machine(serverId)
-        return VoiceClient.of(m?.connection?.ssh, m?.mods)
-    }
+    /** This terminal's computer's voice mod, else another connected computer's, relaying. */
+    private fun client(): VoiceTurns? = VoiceClient.forServer(RebanhoApp.instance.repo.herd.value, serverId)
 
     private val lang get() = RebanhoApp.instance.settings.voiceLang
     private val pauseMs get() = RebanhoApp.instance.settings.voicePauseMs

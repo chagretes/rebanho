@@ -4,6 +4,9 @@ Actions (request `action.name`):
 - `voice.turn`: `args.audio` is a base64 16 kHz mono WAV; the reply carries `voice` (see turn.TurnResult).
 - `voice.warm`: start the daemon without waiting (the app sends it when the voice panel opens).
 - `voice.watch`: during a call, waits up to ~25 s for news the agent sends on its own (see news.py).
+- `voice.hear` / `voice.answer`: a turn for an agent on another computer, in two halves (see turn.hear):
+  `hear` gives `heard` (the prompt to send) or a `voice` that ends the turn; the app sends the prompt
+  there, waits, reads the screen; `answer` (status, screen, anchor, marker) gives the `voice`.
 - anything else: a small status screen (is the daemon warm, where the models are).
 """
 
@@ -102,6 +105,22 @@ def handle(request: dict, config: Config) -> dict:
         if not wav:
             return {"keep": True, "error": t["bad_audio"]}
         result = turn.run(config, wav, terminal, _spoken_lang(args))
+        return {"keep": True, "voice": result.to_json()}
+    if name == "voice.hear":
+        args = action.get("args") or {}
+        try:
+            wav = base64.b64decode(args.get("audio", ""), validate=True)
+        except (binascii.Error, ValueError):
+            wav = b""
+        if not wav:
+            return {"keep": True, "error": t["bad_audio"]}
+        heard = turn.hear(config, wav, _spoken_lang(args))
+        return {"keep": True, "voice": heard.to_json()} if isinstance(heard, turn.TurnResult) else {"keep": True, "heard": heard}
+    if name == "voice.answer":
+        args = action.get("args") or {}
+        result = turn.answer(config, _spoken_lang(args), str(args.get("status") or ""), str(args.get("screen") or ""),
+                             str(args.get("anchor") or ""), str(args.get("marker") or ""),
+                             str(args.get("message") or ""), str(args.get("transcript") or ""))
         return {"keep": True, "voice": result.to_json()}
     if name == "voice.watch":
         return _watch(config, request, action.get("args") or {}, t)

@@ -227,3 +227,35 @@ def run(config: Config, wav: bytes, terminal: str, lang: str) -> TurnResult:
         if result.status != "failed":
             _log(config, result, terminal, gate=t.log_gate())
         t.held.close()
+
+
+# An agent on another computer (the app relays): this computer hears and speaks, the app sends the
+# prompt there, waits for the agent and reads its screen. No wake word or news there: they need hc here.
+
+def hear(config: Config, wav: bytes, lang: str) -> TurnResult | dict:
+    """`voice.hear`: what to send the agent ({transcript, prompt, anchor, marker}), or the TurnResult that
+    ends the turn here (nothing heard)."""
+    t = _Turn(config, "relay", lang if lang in LANGS else "pt", speechcheck.stats(wav))
+    transcript = _hear(t, wav)
+    t.lap("stt")
+    if not transcript:
+        result = t.result("empty", NOTHING_HEARD[t.lang])
+        _log(config, result, "relay", gate=t.log_gate())
+        return result
+    prompt = reply.voice_prompt(transcript, t.lang)
+    return {"transcript": transcript, "prompt": prompt, "anchor": agent.prompt_anchor(prompt),
+            "marker": reply.prompt_marker(t.lang), "timings": t.timings}
+
+
+def answer(config: Config, lang: str, status: str, screen: str, anchor: str, marker: str,
+           message: str = "", transcript: str = "") -> TurnResult:
+    """`voice.answer`: the agent's screen after the app's wait, said like a turn's answer."""
+    t = _Turn(config, "relay", lang if lang in LANGS else "pt", {})
+    text = agent.answer_on_screen(screen, anchor, marker) if anchor and marker else ""
+    status = status if status in ("done", "idle", "blocked", "error", "working") else "working"
+    short, full = _outcome(agent.Turn(status, text, message, source="screen" if text else "none"), t.lang)
+    result = t.result(status, short, full, transcript)
+    result.source = "relay-screen" if text else "relay-none"
+    t.lap("tts")
+    _log(config, result, "relay")
+    return result

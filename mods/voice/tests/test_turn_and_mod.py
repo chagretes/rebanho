@@ -147,3 +147,29 @@ def test_a_watch_with_no_cursor_sends_none_back(config, monkeypatch):
     monkeypatch.setattr(news, "watch", lambda terminal, cursor, **k: (None, None))
     out = mod.handle({"action": {"name": "voice.watch", "args": {"terminal": "t3"}}}, config)
     assert "cursor" not in out  # the phone keeps what it had (or starts from now)
+
+
+def test_relay_hear_then_answer(config, heard, monkeypatch):
+    monkeypatch.setattr(agent, "ask", lambda *a: pytest.fail("a relayed turn never talks to hc here"))
+    h = mod.handle({"action": {"name": "voice.hear", "args": {"audio": base64.b64encode(SPEECH).decode(), "lang": "pt"}}}, config)
+    got = h["heard"]
+    assert got["transcript"] == "qual o status?" and got["prompt"].startswith("🎙 qual o status?")
+    screen = f"old stuff\n❯ {got['prompt'].splitlines()[0]}\n  {got['marker']}\n⏺ Tudo verde.\n---\nDetalhes.\n╭─────"
+    a = mod.handle({"action": {"name": "voice.answer", "args": {"lang": "pt", "status": "idle", "screen": screen,
+                                                               "anchor": got["anchor"], "marker": got["marker"]}}}, config)
+    assert a["voice"]["short"] == "Tudo verde."
+    assert base64.b64decode(a["voice"]["audio"]) == b"WAV:Tudo verde."
+
+
+def test_relay_hear_nothing_ends_the_turn(config, heard):
+    heard["text"] = ""
+    h = mod.handle({"action": {"name": "voice.hear", "args": {"audio": base64.b64encode(SPEECH).decode()}}}, config)
+    assert "heard" not in h and h["voice"]["status"] == "empty" and h["voice"]["short"]
+
+
+def test_relay_answer_blocked_and_unread(config, heard):
+    a = mod.handle({"action": {"name": "voice.answer", "args": {"lang": "en", "status": "blocked", "screen": "",
+                                                               "anchor": "x", "marker": "y", "message": "Allow Edit?"}}}, config)
+    assert a["voice"]["status"] == "blocked" and "permission" in a["voice"]["short"] and "Allow Edit?" in a["voice"]["full"]
+    a = mod.handle({"action": {"name": "voice.answer", "args": {"lang": "pt", "status": "done", "screen": "nada"}}}, config)
+    assert a["voice"]["short"] and a["voice"]["status"] == "done"

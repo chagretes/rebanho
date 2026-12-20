@@ -1,0 +1,2 @@
+• Mode vocal dans tous les terminaux : un seul ordinateur avec le mod vocal suffit. Sur les autres, il écoute et parle, et l'app porte la question à l'agent et lit la réponse à l'écran.
+• Le mot d'éveil et les nouvelles parlées restent sur l'ordinateur qui a le mod.

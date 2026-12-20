@@ -33,6 +33,14 @@ The models go to `~/.local/share/herdr-voice/models` (set `HERDR_VOICE_MODELS` t
 `install` writes `~/.config/herdr-app/mobile/voice/mod.json`, a mobile mod with `"voice": true`.
 Within 30 s the mic key shows up in the bar of every terminal in Rebanho.
 
+## Agents on your other computers
+
+One Mac with the mod is enough: the mic key shows up in the terminals of every computer the app is
+connected to. For a terminal on a computer without the mod, the Mac only hears and speaks
+(`voice.hear`, `voice.answer`); the app sends the prompt over that computer's own link, follows the
+agent until its turn ends and reads the answer from its screen. The wake word and news (they need `hc`
+next to the agent) work only on the Mac's own terminals.
+
 ## The app
 
 Voice mode is part of the app in this repo. Build it and install the APK:

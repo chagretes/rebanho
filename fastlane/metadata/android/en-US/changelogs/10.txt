@@ -1,0 +1,2 @@
+• Voice mode in every terminal: one computer with the voice mod is enough. On the others, it hears and speaks, and the app takes the question to the agent and reads its answer on the screen.
+• The wake word and spoken news still work only on the computer with the mod.

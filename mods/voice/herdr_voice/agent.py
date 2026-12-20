@@ -59,10 +59,20 @@ def _hc(*args: str, timeout: float = 30) -> dict:
 
 
 def screen_answer(terminal: str, anchor: str, marker: str) -> str:
-    """What the screen shows after OUR prompt: the last line holding [anchor] (its first words), then the
-    first [marker] after it, up to the prompt box or the next voice prompt. Never another turn's answer."""
+    """What the screen shows after OUR prompt (see [answer_on_screen])."""
     text = subprocess.run([hc_path(), "read", terminal, "--lines", str(SCREEN_LINES)],
                           capture_output=True, text=True, timeout=30).stdout
+    return answer_on_screen(text, anchor, marker)
+
+
+def prompt_anchor(prompt: str) -> str:
+    """The prompt's first words, to find it on the screen."""
+    return prompt.split("\n", 1)[0][:24]
+
+
+def answer_on_screen(text: str, anchor: str, marker: str) -> str:
+    """The last line holding [anchor] (the prompt's first words), then the first [marker] after it, up to
+    the prompt box or the next voice prompt. Never another turn's answer."""
     lines = text.splitlines()
     start = max((i for i, line in enumerate(lines) if anchor in line), default=-1)
     idx = next((i for i in range(max(start, 0), len(lines)) if marker in lines[i]), -1) if start >= 0 else -1
@@ -125,5 +135,5 @@ def ask(terminal: str, prompt: str, marker: str, wait_s: int) -> Turn:
         return sent
     status = (sent.get("wait") or {}).get("status") or "working"
     message = (_hc("get", terminal).get("status") or {}).get("msg", "")
-    screen = screen_answer(terminal, prompt.split("\n", 1)[0][:24], marker)
+    screen = screen_answer(terminal, prompt_anchor(prompt), marker)
     return Turn(status=status, answer=screen, message=message, source="screen" if screen else "none")

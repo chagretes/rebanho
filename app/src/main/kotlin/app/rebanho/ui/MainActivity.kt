@@ -69,6 +69,7 @@ import app.rebanho.service.Notifier
 import app.rebanho.term.GamepadMap
 import app.rebanho.term.PadAction
 import app.rebanho.term.StickReader
+import app.rebanho.voice.VoiceClient
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import java.io.File
@@ -439,7 +440,7 @@ class MainActivity : ComponentActivity() {
                         TerminalPane(
                             terminal = current,
                             connection = connection,
-                            voiceServer = found?.first?.takeIf { m -> m.mods.any { it.voice } }?.id,
+                            voiceServer = found?.first?.takeIf { m -> VoiceClient.voiceMachine(herd, m.id) != null }?.id,
                             compact = compact,
                             immersive = fullScreen,
                             handle = handle,

@@ -107,7 +107,7 @@ class TerminalHandle {
 fun TerminalPane(
     terminal: Terminal,
     connection: Connection?,
-    /** The computer's id when it has a voice mod: the shortcut bar gets a mic. */
+    /** The terminal's computer when a connected computer (it or another) has a voice mod: the bar gets a mic. */
     voiceServer: String?,
     compact: Boolean,
     immersive: Boolean,
