@@ -1,0 +1,3 @@
+• Les agents sont listés comme dans l'app Herdr : épinglés d'abord, puis ceux qui vous attendent, terminés, en cours et inactifs, chaque section avec un titre ; celui dont l'état a changé en dernier vient d'abord.
+• Les sous-agents sont sous leur agent, et l'agent prend la place de son sous-agent le plus urgent.
+• Regarder un agent terminé ne le remonte plus en tête des inactifs.

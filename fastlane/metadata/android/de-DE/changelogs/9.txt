@@ -1,0 +1,3 @@
+• Agenten stehen wie in der Herdr-App: angeheftete zuerst, dann die, die dich brauchen, fertige, arbeitende und untätige, jeder Abschnitt mit Überschrift; wessen Status sich zuletzt geändert hat, steht oben.
+• Hilfsagenten stehen unter ihrem Agenten, und der Agent rückt an die Stelle seines dringendsten Hilfsagenten.
+• Einen fertigen Agenten anzusehen schiebt ihn nicht mehr an die Spitze der untätigen.

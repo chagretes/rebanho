@@ -65,6 +65,11 @@
     <string name="main_no_terminals">Ninguna terminal viva en el ordenador.</string>
     <string name="main_section_spaces">Spaces</string>
     <string name="main_section_agents">Agentes</string>
+    <string name="main_agents_pinned">Fijados</string>
+    <string name="main_agents_needs_you">Te necesitan</string>
+    <string name="main_agents_done">Listos</string>
+    <string name="main_agents_working">Trabajando</string>
+    <string name="main_agents_idle">Inactivos</string>
     <string name="main_no_agents">Ningún agente abierto.</string>
     <string name="main_hide_spaces">Ocultar spaces</string>
     <string name="main_show_spaces">Mostrar spaces</string>

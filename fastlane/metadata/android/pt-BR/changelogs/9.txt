@@ -1,0 +1,3 @@
+• Os agentes aparecem como no app do Herdr: fixados primeiro, depois os que precisam de você, prontos, trabalhando e ociosos, cada seção com um título; quem mudou de estado por último vem antes.
+• Sub-agentes ficam sob o seu agente, e o agente sobe para o lugar do sub-agente mais urgente.
+• Ver um agente pronto não o leva mais para o topo dos ociosos.

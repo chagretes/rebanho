@@ -20,6 +20,7 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.withContext
 
@@ -45,13 +46,9 @@ data class FleetUi(
     /** Live terminals in dashboard order, for next/previous with L1/R1. */
     val ordered get() = spaces.flatMap { it.terminals }
 
-    /**
-     * Open agents, in herdr's own "priority" order: blocked, done, working, idle; then the one
-     * whose state changed last.
-     */
+    /** Open agents, in the core's order: [Herd.agentRows] sorts them. */
     val agents: List<Terminal>
         get() = terminals.filter { it.isLive && it.isAgent }
-            .sortedWith(compareByDescending<Terminal> { agentPriority(it.statusWord) }.thenByDescending { it.statusMs ?: 0L })
 
     /** Where a terminal sits, as "space › tab" (the tab only when it says something). */
     fun whereOf(address: String): String? {
@@ -130,7 +127,11 @@ fun withoutRelayed(machines: List<Machine>): List<Machine> {
 }
 
 /** Every saved computer at once: the dashboard shows all of them side by side. */
-data class Herd(val machines: List<Machine> = emptyList()) {
+data class Herd(
+    val machines: List<Machine> = emptyList(),
+    /** When each agent's state last changed (by [termKey]), done and idle counting as one. */
+    val since: Map<String, Long> = emptyMap(),
+) {
     fun machine(id: String?) = machines.firstOrNull { it.id == id }
 
     /** The terminal behind a [termKey], with its computer. */
@@ -147,10 +148,64 @@ data class Herd(val machines: List<Machine> = emptyList()) {
     /** Live terminals in dashboard order, computer by computer, for next/previous with L1/R1. */
     val ordered get() = machines.flatMap { m -> m.fleet.ordered.map { m.key(it) } }
 
-    /** Open agents of every computer in herdr's priority order (see [FleetUi.agents]). */
+    /** The agents list as rows, in the Herdr app's "priority" order (see [agentRowsOf]). */
+    val agentRows: List<AgentRow> by lazy { agentRowsOf(this) }
+
+    /** The agents list's terminals, top to bottom, each once. */
     val agents: List<Pair<Machine, Terminal>>
-        get() = machines.flatMap { m -> m.fleet.agents.map { m to it } }
-            .sortedWith(compareByDescending<Pair<Machine, Terminal>> { agentPriority(it.second.statusWord) }.thenByDescending { it.second.statusMs ?: 0L })
+        get() = agentRows.map { it.machine to it.terminal }.distinctBy { (m, t) -> m.key(t) }
+}
+
+/** Where a row of the agents list sits: pinned on top, then by how urgent it is. */
+enum class AgentSection { PINNED, NEEDS_YOU, DONE, WORKING, IDLE }
+
+/** A row of the agents list: an agent ([depth] 0) or, under it, one of its helpers. */
+data class AgentRow(val machine: Machine, val terminal: Terminal, val depth: Int, val section: AgentSection) {
+    /** Unique in the list: a pinned helper also shows under its parent. */
+    val rowKey get() = "${section.name}:${depth}:${machine.key(terminal)}"
+}
+
+val Terminal.isPinned get() = !labels["herdr.pinned"].isNullOrBlank()
+
+/**
+ * The Herdr app's agents list (its "priority" sort): pinned agents first; then the most urgent
+ * (blocked, done, working, idle), a parent counting its helpers' states; then the one whose
+ * state changed last, done and idle counting as one ([Herd.since]); then the newest. Helpers go
+ * under their parent instead of in rows of their own, unless they're pinned.
+ */
+fun agentRowsOf(h: Herd): List<AgentRow> {
+    class Top(val m: Machine, val t: Terminal, val urgency: Int, val since: Long, val kids: List<Pair<Terminal, Int>>)
+    val tops = ArrayList<Top>()
+    for (m in h.machines) {
+        val live = m.fleet.terminals.filter { it.isLive }
+        val kidsOf = live.filter { it.parent != null }.groupBy { it.parent!! }
+        fun tree(addr: String, depth: Int, seen: MutableSet<String>): List<Pair<Terminal, Int>> =
+            kidsOf[addr].orEmpty().filter { seen.add(it.address) }
+                .flatMap { k -> listOf(k to depth) + tree(k.address, depth + 1, seen) }
+        val agents = m.fleet.agents
+        val trees = agents.associate { it.address to tree(it.address, 1, hashSetOf(it.address)) }
+        val nested = trees.values.flatten().mapTo(HashSet()) { it.first.address }
+        for (a in agents) {
+            if (!a.isPinned && a.address in nested) continue
+            val kids = trees[a.address].orEmpty()
+            // A helper's done is news for its own row: it doesn't pull a working parent out of Working.
+            val urgency = maxOf(agentPriority(a.statusWord), kids.maxOfOrNull { (k, _) -> if (k.statusWord == "done") 1 else agentPriority(k.statusWord) } ?: 0)
+            tops += Top(m, a, urgency, h.since[m.key(a)] ?: a.statusMs ?: 0L, kids)
+        }
+    }
+    val sorted = tops.sortedWith(
+        compareByDescending<Top> { it.t.isPinned }.thenByDescending { it.urgency }.thenByDescending { it.since }.thenByDescending { it.t.createdMs }
+    )
+    return sorted.flatMap { top ->
+        val section = when {
+            top.t.isPinned -> AgentSection.PINNED
+            top.urgency >= 4 -> AgentSection.NEEDS_YOU
+            top.urgency == 3 -> AgentSection.DONE
+            top.urgency == 2 -> AgentSection.WORKING
+            else -> AgentSection.IDLE
+        }
+        listOf(AgentRow(top.m, top.t, 0, section)) + top.kids.map { (k, d) -> AgentRow(top.m, k, d, section) }
+    }
 }
 
 class HerdrRepository(private val settings: Settings, private val scope: CoroutineScope) {
@@ -159,10 +214,31 @@ class HerdrRepository(private val settings: Settings, private val scope: Corouti
     private val _statusChanges = MutableSharedFlow<AgentChange>(extraBufferCapacity = 64)
     val statusChanges: SharedFlow<AgentChange> = _statusChanges
 
+    /**
+     * Each agent's state and when it changed: looking at a done agent turns it idle, and that isn't
+     * news. Declared before [herd], whose stateIn runs [stamp] at once.
+     */
+    private val changed = HashMap<String, Pair<String, Long>>()
+
     @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
     val herd: StateFlow<Herd> = links
         .flatMapLatest { all -> if (all.isEmpty()) flowOf(Herd()) else combine(all.map { it.state }) { Herd(withoutRelayed(it.toList())) } }
+        .map { stamp(it) }
         .stateIn(scope, SharingStarted.Eagerly, Herd())
+
+    private fun stamp(h: Herd): Herd {
+        val now = System.currentTimeMillis()
+        val seen = HashSet<String>()
+        for (m in h.machines) for (t in m.fleet.agents) {
+            val k = m.key(t)
+            seen += k
+            val s = if (t.statusWord == "done") "idle" else t.statusWord.orEmpty()
+            val old = changed[k]
+            if (old?.first != s) changed[k] = s to maxOf(t.statusMs ?: now, old?.second ?: 0L)
+        }
+        changed.keys.retainAll(seen)
+        return h.copy(since = changed.mapValues { it.value.second })
+    }
 
     private val _servers = MutableStateFlow(settings.servers)
     /** The saved servers, in the order they were added. */

@@ -62,6 +62,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.rebanho.R
+import app.rebanho.data.AgentRow
+import app.rebanho.data.AgentSection
 import app.rebanho.data.Herd
 import app.rebanho.data.LinkState
 import app.rebanho.data.Machine
@@ -157,6 +159,18 @@ fun DashboardScreen(
         }
     }
     val agents = remember(herd) { herd.agents }
+    // The agents list as the Herdr app shows it: a header before each section, helpers under their agent.
+    val agentItems = remember(herd) {
+        val rows = herd.agentRows
+        val counts = rows.filter { it.depth == 0 }.groupingBy { it.section }.eachCount()
+        buildList<Any> {
+            var last: AgentSection? = null
+            for (r in rows) {
+                if (r.depth == 0 && r.section != last) { last = r.section; add(r.section to (counts[r.section] ?: 0)) }
+                add(r)
+            }
+        }
+    }
     val spacesState = rememberLazyListState()
     val agentsState = rememberLazyListState()
     LaunchedEffect(padCursor, showSpaces) {
@@ -164,7 +178,7 @@ fun DashboardScreen(
             val i = rows.indexOfFirst { it is Row_.Item && it.m.key(it.t) == padCursor }
             if (i >= 0) spacesState.animateScrollToItem(maxOf(0, i - 2))
         } else {
-            val i = agents.indexOfFirst { (m, t) -> m.key(t) == padCursor }
+            val i = agentItems.indexOfFirst { it is AgentRow && it.machine.key(it.terminal) == padCursor }
             if (i >= 0) agentsState.animateScrollToItem(maxOf(0, i - 2))
         }
     }
@@ -271,23 +285,49 @@ fun DashboardScreen(
                         )
                     } else {
                         LazyColumn(state = agentsState, modifier = Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 16.dp)) {
-                            items(agents, key = { (m, t) -> "ag:" + m.key(t) }) { (m, t) ->
-                                TerminalRow(
-                                    t = t,
-                                    selected = m.key(t) == selected,
-                                    padCursor = !showSpaces && m.key(t) == padCursor,
-                                    onOpen = { onOpen(m.key(t)) },
-                                    onInterrupt = { onInterrupt(m, t) },
-                                    detail = agentDetail(m, t, multi),
-                                    dense = true,
-                                    offline = m.link !is LinkState.Connected,
-                                )
+                            items(agentItems, key = { if (it is AgentRow) "ag:" + it.rowKey else "sec:" + (it as Pair<*, *>).first }) { item ->
+                                if (item is AgentRow) {
+                                    val m = item.machine
+                                    val t = item.terminal
+                                    Box(Modifier.padding(start = (item.depth * 18).dp)) {
+                                        TerminalRow(
+                                            t = t,
+                                            selected = m.key(t) == selected,
+                                            padCursor = !showSpaces && m.key(t) == padCursor,
+                                            onOpen = { onOpen(m.key(t)) },
+                                            onInterrupt = { onInterrupt(m, t) },
+                                            detail = agentDetail(m, t, multi),
+                                            dense = true,
+                                            offline = m.link !is LinkState.Connected,
+                                        )
+                                    }
+                                } else {
+                                    val (section, count) = item as Pair<*, *>
+                                    AgentSectionHeader(section as AgentSection, count as Int)
+                                }
                             }
                         }
                     }
                 }
             }
         }
+    }
+}
+
+/** A section of the agents list, in the color of its state, with how many agents it has. */
+@Composable
+private fun AgentSectionHeader(section: AgentSection, count: Int) {
+    val (label, word) = when (section) {
+        AgentSection.PINNED -> R.string.main_agents_pinned to null
+        AgentSection.NEEDS_YOU -> R.string.main_agents_needs_you to "blocked"
+        AgentSection.DONE -> R.string.main_agents_done to "done"
+        AgentSection.WORKING -> R.string.main_agents_working to "working"
+        AgentSection.IDLE -> R.string.main_agents_idle to null
+    }
+    Row(Modifier.fillMaxWidth().padding(start = 22.dp, end = 22.dp, top = 10.dp, bottom = 2.dp), verticalAlignment = Alignment.CenterVertically) {
+        Text(stringResource(label), color = if (word == null) Palette.muted else statusColor(word), fontSize = 12.sp, fontWeight = FontWeight.Medium)
+        Spacer(Modifier.width(6.dp))
+        Text("$count", color = Palette.muted, fontSize = 12.sp)
     }
 }
 

@@ -1,0 +1,3 @@
+• Agents are listed like in the Herdr app: pinned first, then needs you, done, working and idle, each section with a header; the one whose state changed last comes first.
+• Helpers sit under their agent, and an agent takes the place of its most urgent helper.
+• Looking at a done agent no longer moves it to the top of the idle ones.

@@ -1,0 +1,3 @@
+• Los agentes se listan como en la app de Herdr: fijados primero, luego los que te necesitan, listos, trabajando e inactivos, cada sección con un título; el que cambió de estado último va antes.
+• Los subagentes van bajo su agente, y el agente sube al lugar de su subagente más urgente.
+• Mirar un agente listo ya no lo lleva arriba de los inactivos.
