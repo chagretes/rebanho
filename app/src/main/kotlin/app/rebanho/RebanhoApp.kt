@@ -25,6 +25,9 @@ class RebanhoApp : Application() {
         private set
     lateinit var repo: HerdrRepository
         private set
+    /** Messages waiting for an agent to finish (see [app.rebanho.data.SendQueue]). */
+    lateinit var queue: app.rebanho.data.SendQueue
+        private set
 
     @Volatile var inForeground = false
         private set
@@ -41,7 +44,9 @@ class RebanhoApp : Application() {
         app.rebanho.ui.Looks.init(this)
         settings = Settings(this)
         repo = HerdrRepository(settings, scope)
+        queue = app.rebanho.data.SendQueue(this, repo, scope)
         createChannels()
+        app.rebanho.service.Push.init(this)
 
         val notifier = Notifier(this)
         scope.launch {
@@ -50,11 +55,29 @@ class RebanhoApp : Application() {
             }
         }
 
-        // The network came back (Wi-Fi joined, VPN up): don't wait out the backoff.
+        // The widget and the quick settings tile follow the agents while a computer is connected.
+        scope.launch {
+            repo.herd.collect { h ->
+                if (h.connected.isNotEmpty()) runCatching {
+                    app.rebanho.service.Glance.publish(this@RebanhoApp, app.rebanho.service.Glance.of(h))
+                    app.rebanho.service.AgentNames.save(this@RebanhoApp, h)
+                }
+            }
+        }
+
+        // The network came back (Wi-Fi joined, VPN up): don't wait out the backoff. A different
+        // network (Wi-Fi to mobile data) leaves the old connections dead without them knowing it
+        // for up to 45 s: reconnect at once, and the terminal on screen attaches again by itself.
         runCatching {
             getSystemService(android.net.ConnectivityManager::class.java).registerDefaultNetworkCallback(object : android.net.ConnectivityManager.NetworkCallback() {
+                private var current: android.net.Network? = null
                 override fun onAvailable(network: android.net.Network) {
-                    scope.launch { if (inForeground) repo.retryNow() }
+                    val switched = current != null && current != network
+                    current = network
+                    scope.launch {
+                        if (switched && repo.isRunning) repo.reconnect()
+                        else if (inForeground || repo.isRunning) repo.retryNow()
+                    }
                 }
             })
         }
@@ -88,6 +111,12 @@ class RebanhoApp : Application() {
             NotificationChannel(Notifier.CHANNEL_ATTENTION, L10n.str(R.string.core_channel_attention_name), NotificationManager.IMPORTANCE_HIGH).apply {
                 description = L10n.str(R.string.core_channel_attention_description)
                 enableVibration(true)
+            }
+        )
+        nm.createNotificationChannel(
+            NotificationChannel(Notifier.CHANNEL_WORKING, L10n.str(R.string.more_channel_working_name), NotificationManager.IMPORTANCE_LOW).apply {
+                description = L10n.str(R.string.more_channel_working_description)
+                setShowBadge(false)
             }
         )
         nm.createNotificationChannel(

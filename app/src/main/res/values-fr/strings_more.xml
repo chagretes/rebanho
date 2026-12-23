@@ -1,0 +1,113 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Notification buttons -->
+    <string name="more_notif_reply">Répondre</string>
+    <string name="more_notif_reply_hint">Message pour l\'agent</string>
+    <string name="more_notif_not_sent">Impossible de l\'envoyer</string>
+
+    <!-- Agents working (Live Update) -->
+    <string name="more_working_one">%1$s travaille</string>
+    <plurals name="more_working_many">
+        <item quantity="one">%d agent au travail</item>
+        <item quantity="other">%d agents au travail</item>
+    </plurals>
+    <string name="more_channel_working_name">Agents au travail</string>
+    <string name="more_channel_working_description">Depuis combien de temps les agents travaillent, quand l\'app est en arrière-plan.</string>
+
+    <!-- Widget and quick settings tile -->
+    <string name="more_widget_name">Agents</string>
+    <string name="more_widget_description">Combien d\'agents vous attendent, travaillent et ont fini</string>
+    <string name="more_widget_quiet">Tout est calme</string>
+    <plurals name="more_tile_needs">
+        <item quantity="one">%d vous attend</item>
+        <item quantity="other">%d vous attendent</item>
+    </plurals>
+
+    <!-- App lock -->
+    <string name="more_lock_title">Déverrouiller Rebanho</string>
+    <string name="more_lock_subtitle">Vos terminaux et agents restent derrière votre verrouillage</string>
+    <string name="more_lock_locked">Rebanho est verrouillé</string>
+    <string name="more_lock_unlock">Déverrouiller</string>
+    <string name="more_lock_setting">Verrouiller l\'app</string>
+    <string name="more_lock_setting_body">Demande l\'empreinte, le visage ou le code à l\'ouverture de l\'app, et avant de répondre à un agent depuis l\'écran de verrouillage.</string>
+    <string name="more_lock_no_screen_lock">Configurez d\'abord un verrouillage de l\'écran sur le téléphone.</string>
+
+    <!-- Compose box: queue, prompts, dictation -->
+    <string name="more_queue_title">En attente de la fin de l\'agent (%1$d)</string>
+    <string name="more_queue_remove">Retirer de la file</string>
+    <string name="more_queue_later">Plus tard</string>
+    <string name="more_queue_added">Envoyé quand l\'agent aura fini</string>
+    <plurals name="more_queue_count">
+        <item quantity="one">%d en attente</item>
+        <item quantity="other">%d en attente</item>
+    </plurals>
+    <string name="more_prompt_save">Enregistrer</string>
+    <string name="more_prompt_remove">Supprimer ce prompt</string>
+    <string name="more_prompt_defaults">Lance les tests et corrige ce qui échoue\nRésume ce que tu as fait\nCommit les changements avec un bon message\nRelis tes changements pour trouver des bugs avant de continuer\n/compact</string>
+    <string name="more_dictate">Dicter</string>
+    <string name="more_dictate_prompt">Parlez à l\'agent</string>
+
+    <!-- Restart an agent -->
+    <string name="more_restart">Redémarrer l\'agent</string>
+    <string name="more_restart_handoff">Redémarrer avec un résumé</string>
+    <string name="more_restart_body">%1$s se ferme et revient sur la même conversation.</string>
+    <string name="more_restart_handoff_body">%1$s écrit d\'abord ce qu\'il faisait, puis une nouvelle conversation commence en le lisant. Utile pour une longue conversation devenue lente.</string>
+    <string name="more_restart_confirm">Redémarrer</string>
+    <string name="more_cancel">Annuler</string>
+    <string name="more_restart_writing_handoff">Écriture du résumé…</string>
+    <string name="more_restart_restarting">Redémarrage…</string>
+    <string name="more_restart_failed">Impossible de redémarrer : %1$s</string>
+    <string name="more_restart_unknown">L\'app ne sait pas reprendre cet agent</string>
+    <string name="more_restart_wont_quit">L\'agent ne s\'est pas fermé</string>
+    <string name="more_restart_blocked">L\'agent s\'est arrêté pour poser une question ; répondez-lui d\'abord</string>
+    <string name="more_restart_ask_handoff">Écris dans %1$s un résumé pour qui reprendra ce travail : le but, ce qui est fait, ce qui reste, les fichiers que tu as touchés et les décisions prises. Sois bref. Puis réponds seulement ok.</string>
+    <string name="more_restart_read_handoff">Lis %1$s, où la session précédente a laissé ce travail, et continue à partir de là.</string>
+    <string name="more_open_beside">Ouvrir à côté</string>
+
+    <!-- Terminal tools: changes (git), local servers, usage -->
+    <string name="more_tools">Outils</string>
+    <string name="more_refresh">Actualiser</string>
+    <string name="more_git_title">Changements du code</string>
+    <string name="more_git_not_repo">Le dossier de ce terminal n\'est pas dans un dépôt git.</string>
+    <string name="more_git_clean">Rien n\'a changé depuis le dernier commit.</string>
+    <string name="more_git_summary">%1$d modifiés · %2$d relus</string>
+    <string name="more_git_binary">binaire</string>
+    <string name="more_git_reviewed">Relu</string>
+    <string name="more_git_mark_reviewed">Marquer comme relu</string>
+    <string name="more_git_unreview">Non relu</string>
+    <string name="more_git_all">Tous</string>
+    <string name="more_git_discard">Annuler les changements</string>
+    <string name="more_git_discard_title">Annuler les changements ?</string>
+    <string name="more_git_discard_body">%1$s revient à son état du dernier commit. Impossible de revenir en arrière.</string>
+    <string name="more_git_discard_new">%1$s est nouveau : il sera supprimé. Impossible de revenir en arrière.</string>
+    <string name="more_git_commit">Commit (%1$d)</string>
+    <string name="more_git_commit_confirm">Faire le commit</string>
+    <string name="more_git_message">Ce qui a changé</string>
+    <string name="more_git_and_push">Faire un push ensuite</string>
+    <string name="more_git_push">Push de %1$d commits</string>
+    <string name="more_ports_title">Ouvrir un serveur local</string>
+    <string name="more_ports_body">L\'ouvre dans le navigateur du téléphone par la connexion SSH, sans l\'exposer sur le réseau.</string>
+    <string name="more_ports_none">Rien n\'écoute sur l\'ordinateur.</string>
+    <string name="more_ports_open">ouvert</string>
+    <string name="more_ports_other">Autre port</string>
+    <string name="more_ports_go">Ouvrir</string>
+    <string name="more_ports_failed">Impossible de l\'ouvrir : %1$s</string>
+    <string name="more_usage_title">Utilisation de Claude</string>
+    <string name="more_usage_none">Aucune session Claude Code sur cet ordinateur ces 7 derniers jours.</string>
+    <string name="more_usage_today">Aujourd\'hui</string>
+    <string name="more_usage_week">7 derniers jours</string>
+    <string name="more_usage_output">%1$s écrits</string>
+    <string name="more_usage_by_day">PAR JOUR</string>
+    <string name="more_usage_by_project">PAR PROJET (aujourd\'hui · 7 jours)</string>
+    <string name="more_usage_note">Tokens lus dans les journaux de Claude Code sur cet ordinateur (~/.claude/projects), cache compris. Les limites de votre forfait n\'y figurent pas.</string>
+
+    <!-- Notifications with the app closed (UnifiedPush) -->
+    <string name="more_push_title">Notifications app fermée</string>
+    <string name="more_push_body">Via une app UnifiedPush comme ntfy : chaque ordinateur prévient le téléphone quand un agent vous attend, même Rebanho fermé. Seuls le terminal et son état passent par le serveur de cette app.</string>
+    <string name="more_push_waiting">En attente de l\'app de push…</string>
+    <string name="more_push_on">Activé, via %1$s</string>
+    <string name="more_push_failed">Échec (%1$s). Réessayez.</string>
+    <string name="more_push_no_distributor">Il faut une app UnifiedPush sur le téléphone, comme ntfy (F-Droid ou Play Store). Installez-en une, puis réactivez.</string>
+    <string name="more_push_get_one">Voir les apps</string>
+    <string name="more_push_an_agent">un agent</string>
+</resources>

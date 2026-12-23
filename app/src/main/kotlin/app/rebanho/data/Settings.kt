@@ -129,6 +129,11 @@ class Settings(private val context: Context) {
         get() = prefs.getBoolean("keepConnected", true)
         set(v) = prefs.edit().putBoolean("keepConnected", v).apply()
 
+    /** Ask for the fingerprint or the phone's PIN when the app opens. */
+    var appLock: Boolean
+        get() = prefs.getBoolean("appLock", false)
+        set(v) = prefs.edit().putBoolean("appLock", v).apply()
+
     var immersive: Boolean
         get() = prefs.getBoolean("immersive", false)
         set(v) = prefs.edit().putBoolean("immersive", v).apply()
@@ -164,6 +169,17 @@ class Settings(private val context: Context) {
     var spacesSplit: Float
         get() = prefs.getFloat("spacesSplit", 0.5f)
         set(v) = prefs.edit().putFloat("spacesSplit", v).apply()
+
+    /**
+     * Saved prompts, sent from the compose box with one tap. The first read seeds a few in the
+     * app's language; after that they're the person's.
+     */
+    var prompts: List<String>
+        get() {
+            val raw = prefs.getString("prompts", null) ?: return app.rebanho.L10n.str(app.rebanho.R.string.more_prompt_defaults).split('\n').filter { it.isNotBlank() }
+            return runCatching { JSONArray(raw).let { a -> (0 until a.length()).map { a.getString(it) } } }.getOrDefault(emptyList())
+        }
+        set(v) = prefs.edit().putString("prompts", JSONArray(v).toString()).apply()
 
     fun keyUses(profile: String): Map<String, Int> =
         prefs.all.filterKeys { it.startsWith("uses:$profile:") }

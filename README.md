@@ -39,6 +39,26 @@ terminals run in a native emulator, with shortcuts for what you use most with ag
 - **Native terminal** with a shortcut bar: Ctrl, Alt, Esc, Tab, arrows, and the usual permission
   answers (yes, always, no) when an agent asks.
 - **Send images** from the gallery or camera into a terminal.
+- **Answer from the notification:** yes, always, no or a typed reply, without opening the app.
+  While agents work, an ongoing notification shows for how long (a Live Update on Android 16).
+- **Compose box:** "Later" queues a message until the agent finishes; saved prompts are one tap
+  away; typing `/` suggests the agent's commands; a mic button dictates when the phone has speech
+  recognition.
+- **Terminal tools** (terminal menu):
+  - **Code changes:** the diff of the terminal's git repository, file by file, with "mark as
+    reviewed", discard, commit and push.
+  - **Open a local server:** lists what is listening on the computer (dev servers first) and opens
+    it in the phone's browser through the SSH connection, without exposing it on the network.
+  - **Claude usage:** tokens per day, project and model, read from Claude Code's logs on that
+    computer.
+  - **Restart agent:** quits a stuck agent and brings it back on the same conversation, or first
+    has it write a handoff and starts a new one from it.
+- **Two terminals side by side** on wide screens ("Open beside" in a terminal's menu).
+- **Widget and quick settings tile** with how many agents need you; tapping opens the one asking.
+- **App lock** with fingerprint, face or PIN, also asked before answering from the lock screen.
+- **Reconnects right away** when the network changes (Wi-Fi ↔ mobile data).
+- **Notifications with the app closed** (optional): through a UnifiedPush app such as
+  [ntfy](https://ntfy.sh), each computer tells the phone when an agent needs you.
 - **Links and images:** tapping a link opens the browser; tapping an image path
   (`~/Desktop/screen.png`, `./out/chart.png`) opens the image from your computer full screen, with
   zoom and sharing.
@@ -76,7 +96,8 @@ certificate's SHA-256 is:
    warns you before connecting.
 
 The private key stays in the app's storage, out of backups. The app talks to no server other than
-your own computer: no accounts, no analytics, no ads.
+your own computer: no accounts, no analytics, no ads. The one exception is push with the app
+closed, if you turn it on: the terminal's name and state go through the UnifiedPush app you pick.
 
 ## Mobile mods
 

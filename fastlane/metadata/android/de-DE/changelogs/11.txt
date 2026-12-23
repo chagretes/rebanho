@@ -1,0 +1,4 @@
+• Agenten aus der Benachrichtigung antworten; Warteschlange bis sie fertig sind; gespeicherte Prompts; /-Vervollständigung; Diktat.
+• Pro Terminal: Code-Änderungen (Diff, Review, Commit), lokalen Server über SSH öffnen, Claude-Nutzung, hängenden Agenten neu starten.
+• Widget, Schnelleinstellungs-Kachel, App-Sperre, zwei Terminals nebeneinander.
+• Neuverbindung bei Netzwechsel; optionaler Push bei geschlossener App über UnifiedPush (ntfy).

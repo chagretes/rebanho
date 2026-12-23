@@ -232,9 +232,28 @@ class SshLink(
         return r.out
     }
 
+    /**
+     * Opens `localhost:<port>` on this phone onto [remotePort] on the computer (its own localhost),
+     * through this SSH session: a dev server shows in the phone's browser without being exposed on
+     * the network. The same port number when it's free here, so links the server prints still work.
+     * Returns the local port; it lasts as long as the session (an existing one is reused).
+     */
+    fun forward(remotePort: Int): Int {
+        val s = session ?: throw java.io.IOException("sem conexão")
+        forwards[remotePort]?.let { return it }
+        val local = runCatching { s.setPortForwardingL("127.0.0.1", remotePort, "127.0.0.1", remotePort) }
+            .getOrElse { s.setPortForwardingL("127.0.0.1", 0, "127.0.0.1", remotePort) }
+        forwards[remotePort] = local
+        return local
+    }
+
+    /** Remote port → local port, for what [forward] opened on this session. */
+    val forwards = java.util.concurrent.ConcurrentHashMap<Int, Int>()
+
     fun close() {
         runCatching { session?.disconnect() }
         session = null
+        forwards.clear()
     }
 
     companion object {

@@ -131,6 +131,10 @@ fun DashboardScreen(
     onRetry: (String?) -> Unit = {},
     onNewSpace: (Machine) -> Unit = {},
     onNewTab: (Machine, spaceId: String) -> Unit = { _, _ -> },
+    /** Long press on an agent: restart it (true: after writing a handoff). */
+    onRestart: (Machine, Terminal, Boolean) -> Unit = { _, _, _ -> },
+    /** Long press: open it beside the one on screen (a wide screen). */
+    onOpenBeside: ((key: String) -> Unit)? = null,
 ) {
     val multi = herd.machines.size > 1
     val collapsed = remember { mutableStateMapOf<String, Boolean>() }
@@ -266,6 +270,8 @@ fun DashboardScreen(
                                     onOpen = { onOpen(row.m.key(row.t)) },
                                     onInterrupt = { onInterrupt(row.m, row.t) },
                                     offline = row.m.link !is LinkState.Connected,
+                                    onRestart = { h -> onRestart(row.m, row.t, h) },
+                                    onOpenBeside = onOpenBeside?.let { f -> { f(row.m.key(row.t)) } },
                                 )
                             }
                         }
@@ -299,6 +305,8 @@ fun DashboardScreen(
                                             detail = agentDetail(m, t, multi),
                                             dense = true,
                                             offline = m.link !is LinkState.Connected,
+                                            onRestart = { h -> onRestart(m, t, h) },
+                                            onOpenBeside = onOpenBeside?.let { f -> { f(m.key(t)) } },
                                         )
                                     }
                                 } else {
@@ -546,6 +554,8 @@ private fun TerminalRow(
     detail: String? = null, dense: Boolean = false,
     /** Its computer isn't connected: what it last said, dimmed. */
     offline: Boolean = false,
+    onRestart: (handoff: Boolean) -> Unit = {},
+    onOpenBeside: (() -> Unit)? = null,
 ) {
     var menu by remember { mutableStateOf(false) }
     val bg = when {
@@ -590,7 +600,12 @@ private fun TerminalRow(
         }
         DropdownMenu(menu, { menu = false }) {
             DropdownMenuItem(text = { Text(stringResource(R.string.main_open)) }, onClick = { menu = false; onOpen() })
+            if (onOpenBeside != null) DropdownMenuItem(text = { Text(stringResource(R.string.more_open_beside)) }, onClick = { menu = false; onOpenBeside() })
             DropdownMenuItem(text = { Text(stringResource(R.string.main_interrupt)) }, onClick = { menu = false; onInterrupt() })
+            if (!offline && app.rebanho.data.AgentRestart.resumeLine(t, false) != null) {
+                DropdownMenuItem(text = { Text(stringResource(R.string.more_restart)) }, onClick = { menu = false; onRestart(false) })
+                DropdownMenuItem(text = { Text(stringResource(R.string.more_restart_handoff)) }, onClick = { menu = false; onRestart(true) })
+            }
         }
     }
 }

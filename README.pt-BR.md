@@ -39,6 +39,29 @@ terminais rodam num emulador nativo, com atalhos para o que mais se usa com agen
 - **Terminal nativo** com barra de atalhos: Ctrl, Alt, Esc, Tab, setas, e as respostas
   comuns de permissão dos agentes (sim, sempre, não) quando eles pedem.
 - **Mandar imagens** da galeria ou da câmera para o terminal.
+- **Responder pela notificação:** sim, sempre, não ou uma resposta digitada, sem abrir o app.
+  Enquanto os agentes trabalham, uma notificação fixa mostra há quanto tempo (Live Update no
+  Android 16).
+- **Caixa de mensagem:** "Depois" guarda a mensagem numa fila até o agente terminar; os prompts
+  salvos ficam a um toque; digitar `/` sugere os comandos do agente; um botão de microfone dita o
+  texto quando o celular tem reconhecimento de voz.
+- **Ferramentas do terminal** (menu do terminal):
+  - **Alterações de código:** o diff do repositório git do terminal, arquivo por arquivo, com
+    "marcar como revisado", descartar, commit e push.
+  - **Abrir um servidor local:** lista o que está escutando no computador (servidores de
+    desenvolvimento primeiro) e abre no navegador do celular pela conexão SSH, sem expor na rede.
+  - **Uso do Claude:** tokens por dia, projeto e modelo, lidos dos logs do Claude Code naquele
+    computador.
+  - **Reiniciar agente:** encerra um agente travado e o traz de volta na mesma conversa, ou antes
+    pede que ele escreva um handoff e começa uma conversa nova a partir dele.
+- **Dois terminais lado a lado** em telas largas ("Abrir ao lado" no menu do terminal).
+- **Widget e bloco de configurações rápidas** com quantos agentes precisam de você; tocar abre
+  o que está pedindo.
+- **Bloqueio do app** com digital, rosto ou PIN, pedido também antes de responder pela tela de
+  bloqueio.
+- **Reconecta na hora** quando a rede muda (Wi-Fi ↔ dados móveis).
+- **Notificações com o app fechado** (opcional): por um app UnifiedPush como o
+  [ntfy](https://ntfy.sh), cada computador avisa o celular quando um agente precisa de você.
 - **Links e imagens:** tocar num link abre o navegador; tocar no caminho de uma imagem
   (`~/Desktop/tela.png`, `./out/grafico.png`) abre a imagem do computador em tela cheia, com zoom e
   compartilhamento.
@@ -76,7 +99,8 @@ certificado que o assina é:
    app avisa antes de conectar.
 
 A chave privada fica no armazenamento do app, fora de backups. O app não fala com nenhum servidor
-além do seu computador.
+além do seu computador. A única exceção é o push com o app fechado, se você ligar: o nome e o
+estado do terminal passam pelo app UnifiedPush que você escolher.
 
 ## Mods do celular
 

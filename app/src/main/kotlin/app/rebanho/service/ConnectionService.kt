@@ -72,6 +72,7 @@ class ConnectionService : Service() {
                         ?: L10n.str(R.string.core_notif_disconnected)
                 }
                 getSystemService(NotificationManager::class.java).notify(ID, build(app, text))
+                showWorking(app, herd)
             }
         }
         return START_STICKY
@@ -79,7 +80,45 @@ class ConnectionService : Service() {
 
     override fun onDestroy() {
         watch?.cancel()
+        NotificationManagerCompat.from(this).cancel(ID_WORKING)
         super.onDestroy()
+    }
+
+    /**
+     * While agents work: an ongoing notification with the time since the first one started and
+     * what it says it's doing. Android 16 shows it as a Live Update (a chip in the status bar);
+     * older versions as a quiet notification at the top of the list.
+     */
+    private fun showWorking(context: Context, herd: app.rebanho.data.Herd) {
+        val nm = NotificationManagerCompat.from(context)
+        val working = herd.agents.filter { (_, t) -> t.statusWord == "working" }
+        if (working.isEmpty() || !Notifier.canPost(context)) {
+            nm.cancel(ID_WORKING)
+            return
+        }
+        val (m, first) = working.minBy { (_, t) -> t.statusMs ?: Long.MAX_VALUE }
+        val title = if (working.size == 1) L10n.str(R.string.more_working_one, first.displayName)
+        else L10n.plural(R.plurals.more_working_many, working.size)
+        val text = if (working.size == 1) first.status?.msg?.takeIf { it.isNotBlank() } ?: ""
+        else working.joinToString(" · ") { (_, t) -> t.displayName }
+        val b = NotificationCompat.Builder(context, Notifier.CHANNEL_WORKING)
+            .setSmallIcon(R.drawable.ic_launcher_foreground)
+            .setContentTitle(title)
+            .setContentText(text)
+            .setOngoing(true)
+            .setSilent(true)
+            .setOnlyAlertOnce(true)
+            .setCategory(NotificationCompat.CATEGORY_PROGRESS)
+            .setContentIntent(Notifier.openApp(context, if (working.size == 1) m.key(first) else null))
+            .addExtras(android.os.Bundle().apply {
+                // Android 16's Live Update request and its chip text (NotificationCompat 1.17 names).
+                putBoolean("android.requestPromotedOngoing", true)
+                putCharSequence("android.shortCriticalText", if (working.size == 1) first.displayName.take(12) else "${working.size}")
+            })
+        first.statusMs?.let { b.setWhen(it).setShowWhen(true).setUsesChronometer(true) }
+        first.status?.progress?.takeIf { working.size == 1 && it in 0..100 }?.let { b.setProgress(100, it, false) }
+        @Suppress("MissingPermission")
+        nm.notify(ID_WORKING, b.build())
     }
 
     private fun build(context: Context, text: String): Notification =
@@ -94,6 +133,7 @@ class ConnectionService : Service() {
 
     companion object {
         const val ID = 1
+        const val ID_WORKING = 2
     }
 }
 
@@ -113,9 +153,7 @@ class Notifier(private val context: Context) {
             "done" -> if (change.from == "working") L10n.str(R.string.core_notif_done_title, t.displayName) to (t.status?.msg ?: L10n.str(R.string.core_notif_done_text)) else return
             else -> return
         }
-        if (Build.VERSION.SDK_INT >= 33 &&
-            ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
-        ) return
+        if (!canPost(context)) return
         val n = NotificationCompat.Builder(context, CHANNEL_ATTENTION)
             .setSmallIcon(R.drawable.ic_launcher_foreground)
             .setContentTitle(title)
@@ -127,6 +165,7 @@ class Notifier(private val context: Context) {
             .apply { if (where != null) setSubText(where) }
             .setContentIntent(openApp(context, key))
             .setGroup("agents")
+            .also { NotificationActions.addTo(it, context, key, t, change.to ?: "") }
             .build()
         NotificationManagerCompat.from(context).notify(key.hashCode(), n)
     }
@@ -138,7 +177,11 @@ class Notifier(private val context: Context) {
     companion object {
         const val CHANNEL_ATTENTION = "attention"
         const val CHANNEL_LINK = "link"
+        const val CHANNEL_WORKING = "working"
         const val EXTRA_TERMINAL = "terminal"
+
+        fun canPost(context: Context) = Build.VERSION.SDK_INT < 33 ||
+            ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
 
         fun openApp(context: Context, terminal: String?): PendingIntent {
             val intent = Intent(context, MainActivity::class.java)

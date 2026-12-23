@@ -111,9 +111,30 @@ class ServerLink(
         if (!isRunning) start() else wake.trySend(Unit)
     }
 
+    /** Closes the live connection (its socket rode on a network that's gone) and connects again at once. */
+    fun reconnect() {
+        if (!isRunning) return start()
+        val conn = _state.value.connection ?: return retryNow()
+        reconnecting = true
+        scope.launch(Dispatchers.IO) { conn.ssh.close() }
+    }
+
+    @Volatile private var reconnecting = false
+
+    /** The connection and address the push watcher was last set up for there. */
+    @Volatile private var pushedFor: String? = null
+
     fun refreshMods() {
         val conn = _state.value.connection ?: return
         val ssh = conn.ssh
+        // Notifications with the app closed: the computer's watcher gets this phone's push address.
+        val ctx = app.rebanho.RebanhoApp.instance
+        val token = app.rebanho.service.Push.token(ctx)
+        val url = app.rebanho.service.Push.endpoint
+        if (token != null && url != null && pushedFor != "${conn.generation}|$url") {
+            pushedFor = "${conn.generation}|$url"
+            scope.launch(Dispatchers.IO) { app.rebanho.service.Push.install(ssh, id, token, url) }
+        }
         scope.launch(Dispatchers.IO) {
             // Machines added there since: their terminals are relayed (`name/t7`).
             runCatching { conn.api.machines().associate { it.name to it.id } }
@@ -236,6 +257,12 @@ class ServerLink(
                 Log.w(TAG, "link ${config.label} failed", e)
                 ssh.close()
                 _state.update { it.copy(connection = null) }
+                // A reconnect asked for (new network) isn't a failure: straight back in.
+                if (reconnecting) {
+                    reconnecting = false
+                    while (wake.tryReceive().isSuccess) {}
+                    continue
+                }
                 failures++
                 if (failures >= GIVE_UP_AFTER) {
                     // Rest until asked again: the app coming back to the front, or "try again".

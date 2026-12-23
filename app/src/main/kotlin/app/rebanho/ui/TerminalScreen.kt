@@ -34,6 +34,11 @@ import androidx.compose.material.icons.filled.FullscreenExit
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Image
 import androidx.compose.material.icons.filled.Keyboard
+import androidx.compose.material.icons.filled.Mic
+import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material.icons.filled.Difference
+import androidx.compose.material.icons.filled.Language
+import androidx.compose.material.icons.filled.BarChart
 import androidx.compose.material.icons.filled.PhotoCamera
 import androidx.compose.material.icons.filled.PhotoLibrary
 import androidx.compose.material3.CircularProgressIndicator
@@ -80,7 +85,10 @@ import app.rebanho.term.KeySink
 import app.rebanho.term.PadAction
 import app.rebanho.term.Profile
 import app.rebanho.term.RemoteTerminal
+import app.rebanho.term.SlashCommand
+import app.rebanho.term.SlashCommands
 import app.rebanho.term.SmartKey
+import app.rebanho.data.keyServer
 import app.rebanho.term.SmartKeys
 import app.rebanho.voice.VoiceEngine
 import app.rebanho.voice.MuteKey
@@ -92,6 +100,9 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+
+/** What the terminal's tools menu opens in the terminal's place. */
+enum class Tool { CHANGES, USAGE }
 
 /** Lets the activity (gamepad, share intents) reach the terminal on screen. */
 class TerminalHandle {
@@ -106,6 +117,8 @@ class TerminalHandle {
 @Composable
 fun TerminalPane(
     terminal: Terminal,
+    /** The terminal across computers ([app.rebanho.data.termKey]). */
+    key: String,
     connection: Connection?,
     /** The terminal's computer when a connected computer (it or another) has a voice mod: the bar gets a mic. */
     voiceServer: String?,
@@ -118,6 +131,8 @@ fun TerminalPane(
     onToggleImmersive: () -> Unit,
     onPickImage: () -> Unit,
     onTakePhoto: () -> Unit,
+    /** The terminal's tools menu: its repository's changes, or Claude's usage on its computer. */
+    onTool: (Tool) -> Unit = {},
     pendingImage: Uri?,
     onImageHandled: () -> Unit,
 ) {
@@ -129,6 +144,9 @@ fun TerminalPane(
     val modifiers = remember { Modifiers().apply { onChange = { modsVersion++ } } }
     var sending by remember { mutableStateOf(false) }
     var imageMenu by remember { mutableStateOf(false) }
+    var toolsMenu by remember { mutableStateOf(false) }
+    var portsOpen by remember { mutableStateOf(false) }
+    if (portsOpen) connection?.ssh?.let { PortsDialog(it, onDismiss = { portsOpen = false }) }
     val voice = remember(voiceServer, terminal.address) { voiceServer?.let { VoiceEngine.of(context, it, terminal.address) } }
     // A single turn ends with the screen; a call goes on in the background (its own service).
     val lifecycle = androidx.lifecycle.compose.LocalLifecycleOwner.current.lifecycle
@@ -214,7 +232,19 @@ fun TerminalPane(
     }
 
     var composeOpen by remember(terminal.address) { mutableStateOf(false) }
+    var composeDictate by remember(terminal.address) { mutableStateOf(false) }
     var draft by remember(terminal.address) { mutableStateOf("") }
+    val queued = app.queue.items.collectAsState().value[key].orEmpty()
+    // The agent's `/` commands, read from its computer the first time the box opens.
+    var commands by remember(key) { mutableStateOf(emptyList<SlashCommand>()) }
+    LaunchedEffect(key, composeOpen, connection) {
+        if (!composeOpen) return@LaunchedEffect
+        val p = Profile.of(currentTerminal)
+        if (p != Profile.CLAUDE && p != Profile.CODEX && p != Profile.AGENT) return@LaunchedEffect
+        val api = connection?.api ?: return@LaunchedEffect
+        val own = withContext(Dispatchers.IO) { SlashCommands.custom(api, keyServer(key), currentTerminal) }
+        commands = (SlashCommands.builtIn(p) + own).distinctBy { it.name }
+    }
 
     fun sendImage(uri: Uri) {
         val conn = connection ?: return
@@ -254,12 +284,22 @@ fun TerminalPane(
         }
     }
     if (composeOpen) {
+        val isAgent = Profile.of(terminal).let { it == Profile.CLAUDE || it == Profile.CODEX || it == Profile.AGENT }
         ComposeSheet(
             draft, sending,
             ComposeActions(
                 onDraft = { draft = it }, onGallery = onPickImage, onCamera = onTakePhoto,
-                onSend = ::sendDraft, onDismiss = { composeOpen = false },
+                onSend = ::sendDraft, onDismiss = { composeOpen = false; composeDictate = false },
+                onQueue = if (!isAgent) null else ({
+                    app.queue.add(key, draft)
+                    draft = ""
+                    composeOpen = false
+                    composeDictate = false
+                    Toast.makeText(context, L10n.str(R.string.more_queue_added), Toast.LENGTH_SHORT).show()
+                }),
+                onRemoveQueued = { app.queue.remove(key, it) },
             ),
+            ComposeExtras(queued = queued, commands = commands, dictate = composeDictate),
         )
     }
 
@@ -287,13 +327,30 @@ fun TerminalPane(
                 onBack = onBack,
                 onToggleImmersive = onToggleImmersive,
                 onImage = { imageMenu = true },
+                onTools = { toolsMenu = true },
                 onKeyboard = {
                     val v = client.view ?: return@TopBarActions
                     v.requestFocus()
                     context.getSystemService(InputMethodManager::class.java).toggleSoftInput(InputMethodManager.SHOW_IMPLICIT, 0)
                 },
             )
-            TopBar(terminal, profile, compact, immersive, sending, actions) {
+            TopBar(terminal, profile, compact, immersive, sending, queued.size, actions, tools = {
+                DropdownMenu(toolsMenu, { toolsMenu = false }) {
+                    // A terminal relayed from another computer has its folder there, not on this link.
+                    if ('/' !in terminal.address) DropdownMenuItem(
+                        text = { Text(stringResource(R.string.more_git_title)) }, leadingIcon = { Icon(Icons.Default.Difference, null) },
+                        onClick = { toolsMenu = false; onTool(Tool.CHANGES) },
+                    )
+                    DropdownMenuItem(
+                        text = { Text(stringResource(R.string.more_ports_title)) }, leadingIcon = { Icon(Icons.Default.Language, null) },
+                        onClick = { toolsMenu = false; portsOpen = true },
+                    )
+                    DropdownMenuItem(
+                        text = { Text(stringResource(R.string.more_usage_title)) }, leadingIcon = { Icon(Icons.Default.BarChart, null) },
+                        onClick = { toolsMenu = false; onTool(Tool.USAGE) },
+                    )
+                }
+            }) {
                 DropdownMenu(imageMenu, { imageMenu = false }) {
                     DropdownMenuItem(text = { Text(stringResource(R.string.main_gallery)) }, leadingIcon = { Icon(Icons.Default.PhotoLibrary, null) }, onClick = { imageMenu = false; onPickImage() })
                     DropdownMenuItem(text = { Text(stringResource(R.string.main_camera)) }, leadingIcon = { Icon(Icons.Default.PhotoCamera, null) }, onClick = { imageMenu = false; onTakePhoto() })
@@ -369,19 +426,23 @@ fun TerminalPane(
                     onPress = press,
                 )
             }
-            BarKeys(voice, compact, immersive, onToggleImmersive, onCompose = { composeOpen = true })
+            BarKeys(
+                voice, compact, immersive, onToggleImmersive, onCompose = { composeOpen = true },
+                // No voice mod anywhere: the mic dictates with the phone's own recognizer, into the box.
+                onDictate = if (voice == null && remember { canDictate(context) }) ({ composeDictate = true; composeOpen = true }) else null,
+            )
         }
     }
 }
 
 /** Keys at the end of the shortcut bar, as tall as its rows: the mic (with a voice mod) and full screen. */
 @Composable
-private fun BarKeys(voice: VoiceEngine?, compact: Boolean, fullScreen: Boolean, onToggleFullScreen: () -> Unit, onCompose: () -> Unit) {
+private fun BarKeys(voice: VoiceEngine?, compact: Boolean, fullScreen: Boolean, onToggleFullScreen: () -> Unit, onCompose: () -> Unit, onDictate: (() -> Unit)?) {
     val row = Looks.state.value.keyHeight
     val height = if (compact) (row * 0.86f).dp else (row * 2 + 3).dp
     Row(Modifier.padding(end = 3.dp), horizontalArrangement = Arrangement.spacedBy(3.dp)) {
         when {
-            voice == null -> {}
+            voice == null -> if (onDictate != null) DictateKey(height, onDictate)
             // In a call on a two-row bar: mute over hang-up in the mic's column, so full screen keeps its key.
             voice.inCall && !compact -> Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
                 MuteKey(voice, row.dp)
@@ -399,6 +460,15 @@ private fun BarKeys(voice: VoiceEngine?, compact: Boolean, fullScreen: Boolean, 
             FullScreenKey(fullScreen, row.dp, onToggleFullScreen)
         }
     }
+}
+
+@Composable
+private fun DictateKey(height: androidx.compose.ui.unit.Dp, onDictate: () -> Unit) {
+    Box(
+        Modifier.height(height).clip(rounded(7)).background(Palette.surface2)
+            .pointerInput(Unit) { detectTapGestures(onTap = { onDictate() }) }.padding(horizontal = 10.dp),
+        contentAlignment = Alignment.Center,
+    ) { Icon(Icons.Default.Mic, stringResource(R.string.more_dictate), tint = Palette.text, modifier = Modifier.size(20.dp)) }
 }
 
 @Composable
@@ -429,6 +499,7 @@ private class TopBarActions(
     val onBack: (() -> Unit)?,
     val onToggleImmersive: () -> Unit,
     val onImage: () -> Unit,
+    val onTools: () -> Unit,
     val onKeyboard: () -> Unit,
 )
 
@@ -439,7 +510,9 @@ private fun TopBar(
     compact: Boolean,
     immersive: Boolean,
     sending: Boolean,
+    queued: Int,
     actions: TopBarActions,
+    tools: @Composable () -> Unit,
     menus: @Composable () -> Unit,
 ) {
     Row(
@@ -454,7 +527,11 @@ private fun TopBar(
             Text(t.displayName, maxLines = 1, overflow = TextOverflow.Ellipsis, fontWeight = FontWeight.Medium, fontSize = if (compact) 14.sp else 15.sp)
             if (!compact) {
                 Text(
-                    "${profile.title} · ${statusLabel(t)} · ${(t.foreground?.cwd ?: t.cwd).replace(Regex("^/Users/[^/]+"), "~")}",
+                    listOfNotNull(
+                        profile.title, statusLabel(t),
+                        if (queued > 0) L10n.plural(R.plurals.more_queue_count, queued) else null,
+                        (t.foreground?.cwd ?: t.cwd).replace(Regex("^/Users/[^/]+"), "~"),
+                    ).joinToString(" · "),
                     color = Palette.muted, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis,
                 )
             }
@@ -465,6 +542,10 @@ private fun TopBar(
             menus()
         }
         IconButton(onClick = actions.onKeyboard) { Icon(Icons.Default.Keyboard, stringResource(R.string.main_cd_keyboard)) }
+        Box {
+            IconButton(onClick = actions.onTools) { Icon(Icons.Default.MoreVert, stringResource(R.string.more_tools)) }
+            tools()
+        }
         IconButton(onClick = actions.onToggleImmersive) {
             Icon(if (immersive) Icons.Default.FullscreenExit else Icons.Default.Fullscreen, stringResource(R.string.main_cd_fullscreen))
         }

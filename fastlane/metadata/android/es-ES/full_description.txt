@@ -6,8 +6,11 @@
 <li><b>Mando (gamepad)</b>, pantallas altas, Samsung DeX y ventanas redimensionables.</li>
 <li><b>Mods móviles:</b> pantallas que tú (o un agente) escribes en cualquier lenguaje, se ejecutan en tu ordenador y la app las dibuja como tarjetas, insignias, pestañas y botones.</li>
 <li><b>Apariencia:</b> 17 temas, cualquier color de acento, fondos degradado, aurora, patrón o foto, fuentes y colores del terminal, cursor, redondeo y escala. Comparte un tema como un código corto.</li>
-<li>Notificaciones cuando un agente te necesita, con la opción de mantener la conexión en segundo plano.</li>
+<li><b>Notificaciones que se responden:</b> sí, siempre, no o una respuesta escrita desde la notificación, una notificación en vivo de “trabajando” y push opcional con la app cerrada vía UnifiedPush (ntfy).</li>
+<li><b>Caja de mensaje:</b> cola que envía cuando el agente termina, prompts guardados, autocompletar de comandos / y dictado.</li>
+<li><b>Herramientas del terminal:</b> revisar los cambios de código (diff, marcar como revisado, commit, push), abrir un servidor local en el navegador por SSH, ver el uso de Claude, reiniciar un agente atascado.</li>
+<li><b>Widget y botón de ajustes rápidos</b>, bloqueo de la app con huella o PIN, dos terminales lado a lado en pantallas anchas, reconexión al cambiar de red.</li>
 </ul>
 <p><b>Requisitos:</b> un ordenador con herdr (el comando <tt>hc</tt>) y SSH activado. La app crea su propia clave SSH; añades una línea a <tt>~/.ssh/authorized_keys</tt>.</p>
-<p><b>Privacidad:</b> la app no habla con ningún servidor salvo tu propio ordenador. Sin cuentas, sin analíticas, sin anuncios.</p>
+<p><b>Privacidad:</b> la app no habla con ningún servidor salvo tu propio ordenador (a menos que actives el push, que pasa por la app UnifiedPush que elijas). Sin cuentas, sin analíticas, sin anuncios.</p>
 <p>Disponible en español, inglés, portugués, francés y alemán.</p>

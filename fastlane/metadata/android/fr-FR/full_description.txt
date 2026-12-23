@@ -6,8 +6,11 @@
 <li><b>Manette</b>, écrans allongés, Samsung DeX et fenêtres redimensionnables.</li>
 <li><b>Mods mobiles :</b> de petits écrans que vous (ou un agent) écrivez dans n'importe quel langage, exécutés sur votre ordinateur et dessinés par l'appli en cartes, badges, onglets et boutons.</li>
 <li><b>Apparence :</b> 17 thèmes, n'importe quelle couleur d'accent, fonds dégradé, aurore, motif ou photo, polices et couleurs du terminal, curseur, arrondis et échelle. Partagez un thème sous forme de code court.</li>
-<li>Notifications quand un agent a besoin de vous, avec option pour garder la connexion en arrière-plan.</li>
+<li><b>Notifications auxquelles répondre :</b> oui, toujours, non ou une réponse tapée depuis la notification, une notification « au travail » en direct et un push optionnel appli fermée via UnifiedPush (ntfy).</li>
+<li><b>Zone de saisie :</b> file d'attente envoyée quand l'agent finit, prompts enregistrés, complétion des commandes / et dictée.</li>
+<li><b>Outils du terminal :</b> relire les modifications du code (diff, marquer comme relu, commit, push), ouvrir un serveur local dans le navigateur via SSH, voir l'usage de Claude, redémarrer un agent bloqué.</li>
+<li><b>Widget et tuile de réglages rapides</b>, verrouillage par empreinte ou PIN, deux terminaux côte à côte sur grand écran, reconnexion au changement de réseau.</li>
 </ul>
 <p><b>Prérequis :</b> un ordinateur avec herdr (la commande <tt>hc</tt>) et SSH activé. L'appli crée sa propre clé SSH ; vous ajoutez une ligne à <tt>~/.ssh/authorized_keys</tt>.</p>
-<p><b>Confidentialité :</b> l'appli ne parle à aucun serveur autre que votre ordinateur. Pas de compte, pas de statistiques, pas de publicité.</p>
+<p><b>Confidentialité :</b> l'appli ne parle à aucun serveur autre que votre ordinateur (sauf si vous activez le push, qui passe par l'appli UnifiedPush de votre choix). Pas de compte, pas de statistiques, pas de publicité.</p>
 <p>Disponible en français, anglais, portugais, espagnol et allemand.</p>

@@ -1,0 +1,4 @@
+• Responde a los agentes desde la notificación; cola para cuando terminen; prompts guardados; autocompletar /; dictado.
+• Por terminal: cambios de código (diff, revisión, commit), abrir un servidor local por SSH, uso de Claude, reiniciar un agente atascado.
+• Widget, botón de ajustes rápidos, bloqueo de la app, dos terminales lado a lado.
+• Reconecta al cambiar de red; push opcional con la app cerrada vía UnifiedPush (ntfy).

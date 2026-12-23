@@ -283,6 +283,9 @@ class HerdrRepository(private val settings: Settings, private val scope: Corouti
     /** Skips the wait now (network back, "try again"); [id] null: every computer. */
     fun retryNow(id: String? = null) = links.value.filter { id == null || it.id == id }.forEach { it.retryNow() }
 
+    /** Drops every live connection and connects again now: the phone changed networks. */
+    fun reconnect() = links.value.forEach { it.reconnect() }
+
     fun refreshMods(id: String? = null) = links.value.filter { id == null || it.id == id }.forEach { it.refreshMods() }
 
     /** The server the settings screen opens on. */

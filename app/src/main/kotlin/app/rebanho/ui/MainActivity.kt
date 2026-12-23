@@ -51,6 +51,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -60,6 +61,8 @@ import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import app.rebanho.R
 import app.rebanho.RebanhoApp
+import app.rebanho.data.AgentRestart
+import app.rebanho.tools.MachineTools
 import app.rebanho.data.LinkState
 import app.rebanho.data.keyAddress
 import app.rebanho.data.keyServer
@@ -95,6 +98,10 @@ class MainActivity : ComponentActivity() {
     private var creating by mutableStateOf<Pair<String, String?>?>(null)
     /** A terminal just made, to open once it's in the list. */
     private var pendingOpen by mutableStateOf<String?>(null)
+    /** A tool open in the terminal's place: for which terminal ([termKey]) and which. */
+    private var tool by mutableStateOf<Pair<String, Tool>?>(null)
+    /** An agent to restart, after the person confirms: its [termKey] and whether with a handoff. */
+    private var restarting by mutableStateOf<Pair<String, Boolean>?>(null)
     private var paletteOpen by mutableStateOf(false)
     private var padHelp by mutableStateOf(false)
     private var padCursor by mutableStateOf<String?>(null)
@@ -104,8 +111,19 @@ class MainActivity : ComponentActivity() {
     private var pendingImage by mutableStateOf<Uri?>(null)
     private var pendingText by mutableStateOf<String?>(null)
     private var wide = false
+    /** Behind the fingerprint or PIN (when turned on) until the person unlocks. */
+    private var locked by mutableStateOf(false)
+    private var unlocking = false
+    private var leftAt = 0L
     private val handle = TerminalHandle()
-    private val stick = StickReader(onAction = { onPad(it) }, onScroll = { handle.sink?.scroll(it) })
+    /** A second terminal beside the first (a wide screen), and whether the keyboard goes to it. */
+    private var beside by mutableStateOf<String?>(null)
+    private val handleBeside = TerminalHandle()
+    private var focusBeside by mutableStateOf(false)
+    private var besideShown = false
+    /** The terminal the keyboard and the gamepad talk to. */
+    private val active get() = if (focusBeside && besideShown) handleBeside else handle
+    private val stick = StickReader(onAction = { onPad(it) }, onScroll = { active.sink?.scroll(it) })
 
     override fun onSaveInstanceState(outState: Bundle) {
         super.onSaveInstanceState(outState)
@@ -212,7 +230,7 @@ class MainActivity : ComponentActivity() {
         }
         // A terminal on screen owns the keyboard: keys must never click app buttons that happen
         // to hold Compose focus (Enter on a focused list row would open another terminal).
-        val term = handle.view
+        val term = active.view
         if (terminalOnScreen && !paletteOpen && term != null && term.isAttachedToWindow && !event.isSystemNavKey()) {
             if (!term.hasFocus()) term.requestFocus()
             return when (event.action) {
@@ -262,7 +280,7 @@ class MainActivity : ComponentActivity() {
         if (dashboardActive()) {
             onPadDashboard(action)
         } else if (terminalOnScreen) {
-            handlePadInTerminal(action, handle, paletteOpen)
+            handlePadInTerminal(action, active, paletteOpen)
         }
     }
 
@@ -287,6 +305,32 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    override fun onStart() {
+        super.onStart()
+        if (app.settings.appLock && AppLock.available(this) && (leftAt == 0L || System.currentTimeMillis() - leftAt > AppLock.GRACE_MS)) locked = true
+    }
+
+    override fun onStop() {
+        super.onStop()
+        // The prompt itself can stop the activity (Android 9's PIN screen): that isn't leaving.
+        if (!locked) leftAt = System.currentTimeMillis()
+    }
+
+    @Deprecated("Android 9's PIN screen answers here")
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        @Suppress("DEPRECATION") super.onActivityResult(requestCode, resultCode, data)
+        AppLock.onActivityResult(requestCode, resultCode)
+    }
+
+    private fun unlock() {
+        if (unlocking) return
+        unlocking = true
+        AppLock.prompt(this) { ok ->
+            unlocking = false
+            if (ok) { locked = false; leftAt = System.currentTimeMillis() }
+        }
+    }
+
     override fun onPause() {
         super.onPause()
         stick.stop()
@@ -302,6 +346,10 @@ class MainActivity : ComponentActivity() {
 
     @Composable
     private fun Root() {
+        if (locked) {
+            LockScreen(onUnlock = ::unlock)
+            return
+        }
         val link by app.repo.link.collectAsState()
         val herd by app.repo.herd.collectAsState()
         // Up here, not in the dashboard: the keyboard can switch layouts and rebuild the dashboard.
@@ -378,6 +426,7 @@ class MainActivity : ComponentActivity() {
             wide = maxWidth >= 700.dp
             val compact = maxHeight < 500.dp
             val listWidth = if (maxWidth > 1100.dp) 360.dp else 300.dp
+            val roomForSidebar = maxWidth >= 1100.dp
             // Out of full screen, room for the bars even when the window still thinks they're hidden
             // (started full screen, then left it): otherwise the top bar sits under the status bar.
             val padded = if (fullScreen) Modifier.fillMaxSize().imePadding()
@@ -412,6 +461,8 @@ class MainActivity : ComponentActivity() {
                         onRetry = { app.repo.retryNow(it) },
                         onNewSpace = { m -> creating = m.id to null },
                         onNewTab = { m, spaceId -> creating = m.id to spaceId },
+                        onRestart = { m, t, handoff -> restarting = m.key(t) to handoff },
+                        onOpenBeside = if (wide) ({ k -> if (selected == null) open(k) else { beside = k; focusBeside = true } }) else null,
                     )
                 }
             }
@@ -429,6 +480,22 @@ class MainActivity : ComponentActivity() {
                             onOpenTerminal = { open(modMachine.key(it)) },
                             onEdit = { editingMod = modMachine.key(mod.name) },
                         )
+                    } else if (tool != null && tool?.first == selected && found != null && connection != null) {
+                        val (_, which) = tool!!
+                        val back = { tool = null }
+                        BackHandler(onBack = back)
+                        when (which) {
+                            Tool.CHANGES -> ChangesScreen(connection.ssh, current!!.foreground?.cwd?.ifBlank { null } ?: current.cwd, onBack = back)
+                            Tool.USAGE -> {
+                                val m = found.first
+                                // Projects named after what runs there: Claude Code names its folders after the path.
+                                val names = m.fleet.terminals.associate { t ->
+                                    val cwd = t.foreground?.cwd?.ifBlank { null } ?: t.cwd
+                                    MachineTools.projectDir(cwd) to cwd.replace(Regex("^/(Users|home)/[^/]+"), "~")
+                                }
+                                UsageScreen(connection.ssh, m.label, names, onBack = back)
+                            }
+                        }
                     } else if (current == null) {
                         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                             Text(
@@ -439,6 +506,7 @@ class MainActivity : ComponentActivity() {
                     } else {
                         TerminalPane(
                             terminal = current,
+                            key = selected!!,
                             connection = connection,
                             voiceServer = found?.first?.takeIf { m -> VoiceClient.voiceMachine(herd, m.id) != null }?.id,
                             compact = compact,
@@ -446,7 +514,12 @@ class MainActivity : ComponentActivity() {
                             handle = handle,
                             paletteOpen = paletteOpen,
                             onPaletteClose = { paletteOpen = false },
-                            onBack = if (showBack) ({ showDashboardNarrow = true }) else null,
+                            onBack = when {
+                                showBack -> ({ showDashboardNarrow = true })
+                                // Split with no sidebar: back closes the second pane and the list returns.
+                                besideShown && !roomForSidebar -> ({ beside = null; focusBeside = false })
+                                else -> null
+                            },
                             onToggleImmersive = {
                                 fullScreen = !fullScreen
                                 app.settings.immersive = fullScreen
@@ -459,6 +532,7 @@ class MainActivity : ComponentActivity() {
                                 photoUri = FileProvider.getUriForFile(this@MainActivity, "$packageName.files", f)
                                 takePhoto.launch(photoUri!!)
                             },
+                            onTool = { tool = selected!! to it },
                             pendingImage = pendingImage,
                             onImageHandled = { pendingImage = null },
                         )
@@ -471,11 +545,36 @@ class MainActivity : ComponentActivity() {
                 }
             }
 
+            val besideFound = beside?.takeIf { it != selected }?.let { herd.find(it) }
             Box(padded) {
                 if (wide && fullScreen && (current != null || mod != null)) {
+                    besideShown = false
                     // Full screen: the sidebar steps aside and the terminal takes all of it.
                     terminalPane(Modifier.fillMaxSize(), false)
+                } else if (wide && besideFound != null && (current != null || mod != null)) {
+                    // Two terminals side by side; the sidebar too when there's room for it.
+                    besideShown = true
+                    Row(Modifier.fillMaxSize()) {
+                        if (roomForSidebar) {
+                            dashboard(Modifier.width(listWidth).fillMaxHeight())
+                            Spacer(Modifier.width(1.dp).fillMaxHeight().background(Palette.line))
+                        }
+                        terminalPane(Modifier.weight(1f).fillMaxHeight().tapFocus { focusBeside = false }, false)
+                        Spacer(Modifier.width(2.dp).fillMaxHeight().background(if (focusBeside) Palette.accent else Palette.line))
+                        Box(Modifier.weight(1f).fillMaxHeight().tapFocus { focusBeside = true }) {
+                            val (bm, bt) = besideFound
+                            TerminalPane(
+                                terminal = bt, key = beside!!, connection = bm.connection, voiceServer = null,
+                                compact = compact, immersive = false, handle = handleBeside,
+                                paletteOpen = false, onPaletteClose = {},
+                                onBack = { beside = null; focusBeside = false },
+                                onToggleImmersive = {}, onPickImage = {}, onTakePhoto = {},
+                                pendingImage = null, onImageHandled = {},
+                            )
+                        }
+                    }
                 } else if (wide) {
+                    besideShown = false
                     Row(Modifier.fillMaxSize()) {
                         // Note 8 landscape / DeX: list and terminal side by side.
                         dashboard(Modifier.width(listWidth).fillMaxHeight())
@@ -483,6 +582,7 @@ class MainActivity : ComponentActivity() {
                         terminalPane(Modifier.weight(1f).fillMaxHeight(), false)
                     }
                 } else {
+                    besideShown = false
                     if (showDashboardNarrow || (selected == null && mod == null)) dashboard(Modifier.fillMaxSize())
                     else terminalPane(Modifier.fillMaxSize(), true)
                     BackHandler(enabled = !showDashboardNarrow && (selected != null || mod != null)) {
@@ -514,6 +614,36 @@ class MainActivity : ComponentActivity() {
                 connection = m?.connection,
                 onDismiss = { editingMod = null },
                 onOpenTerminal = { a -> m?.let { open(it.key(a)) } },
+            )
+        }
+
+        restarting?.let { (key, handoff) ->
+            val target = herd.find(key)
+            if (target == null) { restarting = null; return@let }
+            AlertDialog(
+                onDismissRequest = { restarting = null },
+                title = { Text(stringResource(if (handoff) R.string.more_restart_handoff else R.string.more_restart)) },
+                text = { Text(stringResource(if (handoff) R.string.more_restart_handoff_body else R.string.more_restart_body, target.second.displayName)) },
+                confirmButton = {
+                    TextButton(onClick = {
+                        restarting = null
+                        val api = target.first.connection?.api ?: return@TextButton
+                        val ctx = this@MainActivity
+                        app.scope.launch {
+                            try {
+                                val address = kotlinx.coroutines.withContext(Dispatchers.IO) {
+                                    AgentRestart.restart(api, target.second, handoff) { step ->
+                                        app.scope.launch { Toast.makeText(ctx, step, Toast.LENGTH_SHORT).show() }
+                                    }
+                                }
+                                pendingOpen = termKey(target.first.id, address)
+                            } catch (e: Exception) {
+                                Toast.makeText(ctx, getString(R.string.more_restart_failed, e.message ?: e.javaClass.simpleName), Toast.LENGTH_LONG).show()
+                            }
+                        }
+                    }) { Text(stringResource(R.string.more_restart_confirm)) }
+                },
+                dismissButton = { TextButton(onClick = { restarting = null }) { Text(stringResource(R.string.more_cancel)) } },
             )
         }
 
@@ -557,6 +687,18 @@ private fun PadHelp(onClose: () -> Unit) {
         confirmButton = { TextButton(onClick = onClose) { Text(stringResource(R.string.main_got_it)) } },
     )
 }
+
+/** Notes which pane a touch went to, without taking the touch from it. */
+private fun Modifier.tapFocus(onTouch: () -> Unit) = this.then(
+    Modifier.pointerInput(Unit) {
+        awaitPointerEventScope {
+            while (true) {
+                val e = awaitPointerEvent(androidx.compose.ui.input.pointer.PointerEventPass.Initial)
+                if (e.changes.any { it.pressed }) onTouch()
+            }
+        }
+    }
+)
 
 @OptIn(ExperimentalLayoutApi::class)
 @androidx.compose.runtime.Composable

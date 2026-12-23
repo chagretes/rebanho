@@ -1,0 +1,4 @@
+• Answer agents from the notification; a queue for when they finish; saved prompts; / autocomplete; dictation.
+• Per terminal: code changes (diff, review, commit), open a local server over SSH, Claude usage, restart a stuck agent.
+• Widget, quick settings tile, app lock, two terminals side by side.
+• Reconnects on network change; optional push with the app closed via UnifiedPush (ntfy).

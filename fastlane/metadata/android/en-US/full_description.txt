@@ -6,8 +6,11 @@
 <li><b>Gamepad support</b>, tall screens, Samsung DeX and resizable windows.</li>
 <li><b>Mobile mods:</b> small screens you (or an agent) write in any language that run on your computer and are drawn by the app as cards, badges, tabs and buttons.</li>
 <li><b>Appearance:</b> 17 themes, any accent color, gradient, aurora, pattern or photo backgrounds, terminal fonts and colors, cursor, roundness and scale. Share a theme as a short code.</li>
-<li>Notifications when an agent needs you, optionally keeping the connection alive in the background.</li>
+<li><b>Notifications you can answer:</b> yes, always, no or a typed reply straight from the notification, a live “working” notification, and optional push with the app closed through UnifiedPush (ntfy).</li>
+<li><b>Compose box:</b> a queue that sends when the agent finishes, saved prompts, / command autocomplete and dictation.</li>
+<li><b>Terminal tools:</b> review the code changes (diff, mark as reviewed, commit, push), open a local dev server in the browser over SSH, see Claude usage, restart a stuck agent.</li>
+<li><b>Widget and quick settings tile</b>, app lock with fingerprint or PIN, two terminals side by side on wide screens, reconnects when the network changes.</li>
 </ul>
 <p><b>Requirements:</b> a computer running herdr (the <tt>hc</tt> command) with SSH enabled. The app creates its own SSH key; you add one line to <tt>~/.ssh/authorized_keys</tt>.</p>
-<p><b>Privacy:</b> the app talks to no server other than your own computer. No accounts, no analytics, no ads.</p>
+<p><b>Privacy:</b> the app talks to no server other than your own computer (unless you turn on push, which goes through the UnifiedPush app you pick). No accounts, no analytics, no ads.</p>
 <p>Available in English, Portuguese, Spanish, French and German.</p>

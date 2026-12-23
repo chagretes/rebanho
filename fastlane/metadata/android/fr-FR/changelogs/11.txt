@@ -1,0 +1,4 @@
+• Répondez aux agents depuis la notification ; file d'attente pour quand ils finissent ; prompts enregistrés ; complétion / ; dictée.
+• Par terminal : modifications du code (diff, relecture, commit), ouvrir un serveur local via SSH, usage de Claude, redémarrer un agent bloqué.
+• Widget, tuile de réglages rapides, verrouillage, deux terminaux côte à côte.
+• Reconnexion au changement de réseau ; push optionnel appli fermée via UnifiedPush (ntfy).

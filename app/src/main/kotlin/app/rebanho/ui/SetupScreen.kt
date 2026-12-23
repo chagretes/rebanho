@@ -276,6 +276,20 @@ fun SetupScreen(onBack: (() -> Unit)?, startNew: Boolean = false) {
                 Switch(keepConnected, { keepConnected = it; app.settings.keepConnected = it })
             }
 
+            var appLock by remember { mutableStateOf(app.settings.appLock) }
+            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
+                Column(Modifier.weight(1f)) {
+                    Text(stringResource(R.string.more_lock_setting))
+                    Text(
+                        stringResource(if (AppLock.available(context)) R.string.more_lock_setting_body else R.string.more_lock_no_screen_lock),
+                        color = Palette.muted, fontSize = 13.sp,
+                    )
+                }
+                Switch(appLock, { appLock = it; app.settings.appLock = it }, enabled = appLock || AppLock.available(context))
+            }
+
+            PushRow()
+
             LanguageRow()
 
             current.pinnedFingerprint?.let {
@@ -512,4 +526,60 @@ fun copy(context: Context, label: String, text: String) {
 fun share(context: Context, text: String) {
     val send = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, text)
     context.startActivity(Intent.createChooser(send, L10n.str(R.string.main_send_to_mac)))
+}
+
+/**
+ * Notifications with the app closed, through a UnifiedPush distributor the person installed
+ * (ntfy, NextPush…). Off by default: the messages go through the distributor's server.
+ */
+@Composable
+private fun PushRow() {
+    val context = LocalContext.current
+    val state by app.rebanho.service.Push.state.collectAsState()
+    var pick by remember { mutableStateOf<List<Pair<String, String>>?>(null) }
+    val on = state !is app.rebanho.service.Push.State.Off && state !is app.rebanho.service.Push.State.Failed
+    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
+        Column(Modifier.weight(1f)) {
+            Text(stringResource(R.string.more_push_title))
+            val line = when (val s = state) {
+                app.rebanho.service.Push.State.Off -> stringResource(R.string.more_push_body)
+                is app.rebanho.service.Push.State.Waiting -> stringResource(R.string.more_push_waiting)
+                is app.rebanho.service.Push.State.On -> stringResource(R.string.more_push_on, java.net.URI(s.endpoint).host ?: s.endpoint)
+                is app.rebanho.service.Push.State.Failed -> stringResource(R.string.more_push_failed, s.reason)
+            }
+            Text(line, color = Palette.muted, fontSize = 13.sp)
+        }
+        Switch(on, { want ->
+            if (!want) app.rebanho.service.Push.unregister(context)
+            else {
+                val found = app.rebanho.service.Push.distributors(context)
+                when (found.size) {
+                    0 -> pick = emptyList()
+                    1 -> app.rebanho.service.Push.register(context, found.first().first)
+                    else -> pick = found
+                }
+            }
+        })
+    }
+    pick?.let { list ->
+        androidx.compose.material3.AlertDialog(
+            onDismissRequest = { pick = null },
+            title = { Text(stringResource(R.string.more_push_title)) },
+            text = {
+                Column {
+                    if (list.isEmpty()) Text(stringResource(R.string.more_push_no_distributor))
+                    list.forEach { (pkg, label) ->
+                        androidx.compose.material3.TextButton(onClick = { pick = null; app.rebanho.service.Push.register(context, pkg) }) { Text(label) }
+                    }
+                }
+            },
+            confirmButton = {
+                if (list.isEmpty()) androidx.compose.material3.TextButton(onClick = {
+                    pick = null
+                    runCatching { context.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse("https://unifiedpush.org/users/distributors/"))) }
+                }) { Text(stringResource(R.string.more_push_get_one)) }
+            },
+            dismissButton = { androidx.compose.material3.TextButton(onClick = { pick = null }) { Text(stringResource(R.string.more_cancel)) } },
+        )
+    }
 }
