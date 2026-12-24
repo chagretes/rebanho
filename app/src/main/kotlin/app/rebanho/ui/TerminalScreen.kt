@@ -101,6 +101,9 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
+/** Off screen this long, a terminal lets go of its stream (see [RemoteTerminal.detach]). */
+private const val DETACH_AFTER_MS = 20_000L
+
 /** What the terminal's tools menu opens in the terminal's place. */
 enum class Tool { CHANGES, USAGE }
 
@@ -190,9 +193,40 @@ fun TerminalPane(
         )
     }
 
-    // A new emulator per (terminal, connection): the core's first paint redraws the screen.
-    val remote = remember(terminal.address, connection?.generation) {
+    // A new emulator per (terminal, connection, return to the screen): the core's first paint
+    // redraws the screen.
+    var reattach by remember { mutableIntStateOf(0) }
+    val remote = remember(terminal.address, connection?.generation, reattach) {
         connection?.let { RemoteTerminal(terminal.address, it, client, app.scope) }
+    }
+    // Off screen for a while (the app kept in the background for notifications): let go of the
+    // stream, and take a fresh one when the app comes back. A quick look elsewhere keeps it.
+    val currentRemote by rememberUpdatedState(remote)
+    DisposableEffect(lifecycle) {
+        var pause: kotlinx.coroutines.Job? = null
+        var paused = false
+        val observer = androidx.lifecycle.LifecycleEventObserver { _, e ->
+            when (e) {
+                androidx.lifecycle.Lifecycle.Event.ON_STOP -> {
+                    pause?.cancel()
+                    pause = app.scope.launch {
+                        delay(DETACH_AFTER_MS)
+                        currentRemote?.detach()
+                        paused = true
+                    }
+                }
+                androidx.lifecycle.Lifecycle.Event.ON_START -> {
+                    pause?.cancel()
+                    if (paused) { paused = false; reattach++ }
+                }
+                else -> {}
+            }
+        }
+        lifecycle.addObserver(observer)
+        onDispose {
+            lifecycle.removeObserver(observer)
+            pause?.cancel()
+        }
     }
     DisposableEffect(remote) {
         handle.remote = remote
@@ -373,10 +407,10 @@ fun TerminalPane(
                         setTypeface(Looks.typeface())
                         isFocusable = true
                         isFocusableInTouchMode = true
-                        keepScreenOn = true
                         setBackgroundColor(Palette.termBg.copy(alpha = look.termOpacity).toArgb())
                         client.view = this
                         handle.view = this
+                        client.awake()
                     }
                 },
                 update = { v ->

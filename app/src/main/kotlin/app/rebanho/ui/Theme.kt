@@ -1,5 +1,6 @@
 package app.rebanho.ui
 
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
@@ -28,7 +29,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontFamily
@@ -141,12 +141,14 @@ fun statusLabel(t: Terminal): String = when (t.statusWord) {
 @Composable
 fun StatusDot(word: String?, size: Dp = 10.dp) {
     val color = statusColor(word)
-    val alpha = if (word == "working" && Palette.animations) {
+    if (word == "working" && Palette.animations) {
         val pulse = rememberInfiniteTransition(label = "pulse")
-        val a by pulse.animateFloat(0.35f, 1f, infiniteRepeatable(tween(700), RepeatMode.Reverse), label = "a")
-        a
-    } else 1f
-    Box(Modifier.size(size).alpha(alpha).clip(CircleShape).background(color))
+        val a = pulse.animateFloat(0.35f, 1f, infiniteRepeatable(tween(700), RepeatMode.Reverse), label = "a")
+        // Read while drawing only: each frame repaints the dot, without recomposing or measuring.
+        Box(Modifier.size(size).graphicsLayer { alpha = a.value }.clip(CircleShape).background(color))
+    } else {
+        Box(Modifier.size(size).clip(CircleShape).background(color))
+    }
 }
 
 @Composable

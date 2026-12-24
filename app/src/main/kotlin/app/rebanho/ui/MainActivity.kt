@@ -1,5 +1,6 @@
 package app.rebanho.ui
 
+import androidx.lifecycle.repeatOnLifecycle
 import app.rebanho.L10n
 
 import android.Manifest
@@ -378,11 +379,18 @@ class MainActivity : ComponentActivity() {
             if (herd.find(want) != null) { pendingOpen = null; open(want) }
         }
 
-        // New or changed mods (an agent finishing one on a computer) show up within 30 s.
-        LaunchedEffect(Unit) {
-            while (true) {
-                kotlinx.coroutines.delay(30_000)
-                app.repo.refreshMods()
+        // New or changed mods (an agent finishing one on a computer) show up within 30 s, while
+        // the app is on screen: in the background nobody sees them, and each look is an SSH call.
+        val lifecycleOwner = androidx.lifecycle.compose.LocalLifecycleOwner.current
+        LaunchedEffect(lifecycleOwner) {
+            var first = true
+            lifecycleOwner.repeatOnLifecycle(androidx.lifecycle.Lifecycle.State.STARTED) {
+                if (!first) app.repo.refreshMods()
+                first = false
+                while (true) {
+                    kotlinx.coroutines.delay(30_000)
+                    app.repo.refreshMods()
+                }
             }
         }
 

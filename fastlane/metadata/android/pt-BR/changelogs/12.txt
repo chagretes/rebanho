@@ -1,0 +1,3 @@
+• Gasta muito menos bateria e dados em segundo plano: o terminal aberto solta a conexão após 20 s fora do app, as animações de título são filtradas no computador e o keepalive do SSH fica mais espaçado. Alertas de bloqueado e terminado continuam instantâneos.
+• A tela fica acesa só enquanto o terminal tem atividade (mais 5 minutos), não para sempre.
+• Atualização dos mods e fila de envio pausam quando ociosas; menos redesenhos e atualizações de notificação.

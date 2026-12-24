@@ -29,6 +29,9 @@ import kotlinx.coroutines.launch
  */
 class ConnectionService : Service() {
     private var watch: Job? = null
+    /** What the notifications show now: reposting the same thing still costs the system work. */
+    private var shownText: String? = null
+    private var shownWorking: List<Any?>? = null
 
     override fun onBind(intent: Intent?): IBinder? = null
 
@@ -41,6 +44,8 @@ class ConnectionService : Service() {
             startForeground(ID, first)
         }
         app.repo.start()
+        shownText = null
+        shownWorking = null
         watch?.cancel()
         watch = app.scope.launch {
             app.repo.herd.collect { herd ->
@@ -71,7 +76,10 @@ class ConnectionService : Service() {
                     else -> (links.firstOrNull { it is LinkState.Failed } as? LinkState.Failed)?.let { L10n.str(R.string.core_notif_failed, it.message) }
                         ?: L10n.str(R.string.core_notif_disconnected)
                 }
-                getSystemService(NotificationManager::class.java).notify(ID, build(app, text))
+                if (text != shownText) {
+                    shownText = text
+                    getSystemService(NotificationManager::class.java).notify(ID, build(app, text))
+                }
                 showWorking(app, herd)
             }
         }
@@ -93,7 +101,8 @@ class ConnectionService : Service() {
         val nm = NotificationManagerCompat.from(context)
         val working = herd.agents.filter { (_, t) -> t.statusWord == "working" }
         if (working.isEmpty() || !Notifier.canPost(context)) {
-            nm.cancel(ID_WORKING)
+            if (shownWorking != null) nm.cancel(ID_WORKING)
+            shownWorking = null
             return
         }
         val (m, first) = working.minBy { (_, t) -> t.statusMs ?: Long.MAX_VALUE }
@@ -101,6 +110,10 @@ class ConnectionService : Service() {
         else L10n.plural(R.plurals.more_working_many, working.size)
         val text = if (working.size == 1) first.status?.msg?.takeIf { it.isNotBlank() } ?: ""
         else working.joinToString(" · ") { (_, t) -> t.displayName }
+        val progress = first.status?.progress?.takeIf { working.size == 1 && it in 0..100 }
+        val shown = listOf(title, text, first.statusMs, progress, m.key(first))
+        if (shown == shownWorking) return
+        shownWorking = shown
         val b = NotificationCompat.Builder(context, Notifier.CHANNEL_WORKING)
             .setSmallIcon(R.drawable.ic_launcher_foreground)
             .setContentTitle(title)
@@ -116,7 +129,7 @@ class ConnectionService : Service() {
                 putCharSequence("android.shortCriticalText", if (working.size == 1) first.displayName.take(12) else "${working.size}")
             })
         first.statusMs?.let { b.setWhen(it).setShowWhen(true).setUsesChronometer(true) }
-        first.status?.progress?.takeIf { working.size == 1 && it in 0..100 }?.let { b.setProgress(100, it, false) }
+        progress?.let { b.setProgress(100, it, false) }
         @Suppress("MissingPermission")
         nm.notify(ID_WORKING, b.build())
     }

@@ -1,5 +1,6 @@
 package app.rebanho.ui
 
+import androidx.lifecycle.repeatOnLifecycle
 import app.rebanho.data.describeSshMessage
 import android.content.ActivityNotFoundException
 import android.content.ClipData
@@ -182,11 +183,18 @@ fun ModScreen(
     LaunchedEffect(mod.name, connection?.generation) { call(null) }
     // Refresh on the mod's own rhythm while it stays on screen.
     val every = (view?.get("refresh") as? JsonPrimitive)?.intOrNull ?: mod.refresh
-    LaunchedEffect(mod.name, every) {
+    val lifecycleOwner = androidx.lifecycle.compose.LocalLifecycleOwner.current
+    LaunchedEffect(mod.name, every, lifecycleOwner) {
         if (every <= 0) return@LaunchedEffect
-        while (true) {
-            delay(every * 1000L)
-            if (!loading) call(null)
+        // Paused while the app is off screen; back on, it catches up at once.
+        var first = true
+        lifecycleOwner.repeatOnLifecycle(androidx.lifecycle.Lifecycle.State.STARTED) {
+            if (!first && !loading) call(null)
+            first = false
+            while (true) {
+                delay(every * 1000L)
+                if (!loading) call(null)
+            }
         }
     }
 

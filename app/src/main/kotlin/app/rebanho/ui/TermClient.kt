@@ -56,8 +56,29 @@ class TermClient(
     var view: TerminalView? = null
     private var scaleAccum = 1f
 
+    private val screenMaySleep = Runnable { view?.keepScreenOn = false }
+    private var awakeAt = 0L
+
+    /**
+     * Something happened in the terminal (output, or typing, which echoes): keep the screen on for
+     * [AWAKE_MS] more, so an agent at work can be watched. A terminal left quiet goes back to the
+     * phone's own screen timeout.
+     */
+    fun awake() {
+        val v = view ?: return
+        val now = android.os.SystemClock.uptimeMillis()
+        if (v.keepScreenOn && now - awakeAt < 5_000) return
+        awakeAt = now
+        v.keepScreenOn = true
+        v.removeCallbacks(screenMaySleep)
+        v.postDelayed(screenMaySleep, AWAKE_MS)
+    }
+
     // --- session ---
-    override fun onTextChanged(changedSession: TerminalSession) { view?.onScreenUpdated() }
+    override fun onTextChanged(changedSession: TerminalSession) {
+        view?.onScreenUpdated()
+        awake()
+    }
     override fun onTitleChanged(changedSession: TerminalSession) {}
     override fun onSessionFinished(finishedSession: TerminalSession) { view?.invalidate() }
     override fun onCopyTextToClipboard(session: TerminalSession, text: String?) {
@@ -178,3 +199,6 @@ class TermClient(
     override fun logStackTraceWithMessage(tag: String?, message: String?, e: Exception?) { Log.e(tag ?: "Term", message, e) }
     override fun logStackTrace(tag: String?, e: Exception?) { Log.e(tag ?: "Term", "error", e) }
 }
+
+/** How long the screen stays on after the terminal last changed. */
+private const val AWAKE_MS = 5 * 60_000L

@@ -64,6 +64,8 @@ class RemoteTerminal(
         }
     }
     @Volatile private var attachRequested = false
+    /** Let go on purpose (see [detach]): the stream closing then isn't news. */
+    @Volatile private var detached = false
     @Volatile private var lastSize: Pair<Int, Int>? = null
 
     val session: TerminalSession = TerminalSession(object : TerminalSession.Transport {
@@ -100,6 +102,7 @@ class RemoteTerminal(
 
                     override fun onClose(reason: JsonObject?) {
                         stream = null
+                        if (detached) return
                         if (reason == null) {
                             val dropped = L10n.str(R.string.core_terminal_line_dropped)
                             _state.value = State.Ended(dropped, lineDropped = true)
@@ -120,6 +123,7 @@ class RemoteTerminal(
                         }
                     }
                 })
+                if (detached) { runCatching { s.close() }; return@launch }
                 stream = s
                 // The view may have changed size while we waited.
                 lastSize?.let { (c, r) -> if (c != cols || r != rows) s.resize(c, r) }
@@ -140,6 +144,18 @@ class RemoteTerminal(
     /** Pastes text the way a terminal does (bracketed when the program asked for it). */
     fun paste(text: String) {
         session.emulator?.paste(text)
+    }
+
+    /**
+     * Stops the stream while the app is off screen: an agent's screen keeps changing (a spinner,
+     * a timer), and every change would come over the network and be drawn for nobody. The screen
+     * makes a new one when the app comes back, and the core's first paint brings it up to date.
+     */
+    fun detach() {
+        detached = true
+        val s = stream
+        stream = null
+        if (s != null) scope.launch(Dispatchers.IO) { runCatching { s.close() } }
     }
 
     fun close() {

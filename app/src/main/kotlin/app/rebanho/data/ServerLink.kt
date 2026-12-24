@@ -29,6 +29,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.onSubscription
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.selects.onTimeout
 import kotlinx.coroutines.selects.select
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
@@ -120,6 +121,22 @@ class ServerLink(
     }
 
     @Volatile private var reconnecting = false
+
+    /**
+     * The app is off screen: the link checks on itself less often (see [SshLink.keepAliveMs]) and
+     * leaves title changes out of its events (see `swapEvents` in [session]).
+     */
+    @Volatile var background = false
+        set(value) {
+            if (field == value) return
+            field = value
+            _state.value.connection?.ssh?.keepAliveMs = keepAlive()
+            eventsMode.trySend(Unit)
+        }
+    private val eventsMode = Channel<Unit>(Channel.CONFLATED)
+    /** This computer's shell couldn't run the title filter: the events stay whole. */
+    @Volatile private var titleFilterBroken = false
+    private fun keepAlive() = if (background) SshLink.KEEPALIVE_BACK else SshLink.KEEPALIVE_FRONT
 
     /** The connection and address the push watcher was last set up for there. */
     @Volatile private var pushedFor: String? = null
@@ -239,6 +256,7 @@ class ServerLink(
             val config = config
             val ssh = SshLink(config.target(), settings.identity, config.pinnedHostKey)
             try {
+                ssh.keepAliveMs = keepAlive()
                 ssh.connect()
                 failures = 0
                 session(ssh)
@@ -276,9 +294,30 @@ class ServerLink(
         }
     }
 
+    @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
     private suspend fun session(ssh: SshLink) {
-        val events = ssh.openHc("events")
+        var events = ssh.openHc("events")
+        var eventsFiltered = false
         val main = ssh.openHc("main")
+        // Notifications from every events channel this session opens; the reducer drops old ones by seq.
+        val inbox = Channel<Notification>(Channel.UNLIMITED)
+        var pump: Job? = null
+
+        /** Starts listening on [conn] (before subscribing, so nothing is lost) and subscribes. */
+        suspend fun listen(conn: app.rebanho.protocol.HcConnection): Pair<Job, app.rebanho.protocol.SubscribeResult> {
+            val subscribed = kotlinx.coroutines.CompletableDeferred<Unit>()
+            val job = scope.launch(Dispatchers.IO) {
+                conn.notifications.onSubscription { subscribed.complete(Unit) }.collect { inbox.send(it) }
+            }
+            subscribed.await()
+            return try {
+                job to HcApi(conn).subscribe()
+            } catch (e: Throwable) {
+                job.cancel()
+                throw e
+            }
+        }
+
         try {
             events.connect(framed = false)
             val hello = main.connect(framed = true)
@@ -286,14 +325,8 @@ class ServerLink(
             val fleet = FleetState()
             var layout: HerdrAppDoc? = null
 
-            // Buffer notifications from before the snapshot arrives; the reducer drops old ones by seq.
-            val inbox = Channel<Notification>(Channel.UNLIMITED)
-            val subscribed = kotlinx.coroutines.CompletableDeferred<Unit>()
-            val pump = scope.launch(Dispatchers.IO) {
-                events.notifications.onSubscription { subscribed.complete(Unit) }.collect { inbox.send(it) }
-            }
-            subscribed.await()
-            val snap = HcApi(events).subscribe()
+            val (firstPump, snap) = listen(events)
+            pump = firstPump
             fleet.reset(snap.seq, snap.terminals)
             layout = runCatching { api.herdrAppLayout() }.getOrNull()
             publish(fleet, layout)
@@ -309,15 +342,74 @@ class ServerLink(
                 )
             }
             refreshMods()
+            if (background) eventsMode.trySend(Unit)
+
+            /**
+             * In the background, the events come through a filter on the computer that leaves out
+             * title changes: an agent at work animates its title several times a second, and each
+             * one would wake the phone's radio. Back on screen, the full stream again, and its
+             * snapshot brings the titles up to date. A computer where the filter doesn't work
+             * keeps the full stream.
+             */
+            suspend fun swapEvents() {
+                val want = background && !titleFilterBroken
+                if (want == eventsFiltered) return
+                val next = ssh.openHc("events", suffix = if (want) TITLE_FILTER else "")
+                val (nextPump, s) = try {
+                    next.connect(framed = false)
+                    listen(next)
+                } catch (e: CancellationException) {
+                    next.close()
+                    throw e
+                } catch (e: Throwable) {
+                    Log.w(TAG, "events ${if (want) "filtered" else "full"} failed", e)
+                    next.close()
+                    if (want) titleFilterBroken = true
+                    return
+                }
+                val before = fleet.terminals.associateBy { it.address }
+                fleet.reset(s.seq, s.terminals)
+                pump?.cancel()
+                events.close()
+                events = next
+                eventsFiltered = want
+                pump = nextPump
+                publish(fleet, layout)
+                // A state that changed while the channels changed hands still notifies.
+                for (t in s.terminals) {
+                    val old = before[t.address] ?: continue
+                    if (old.statusWord != t.statusWord) onStatus(_state.value, FleetState.Change.StatusChanged(t, old.statusWord, t.statusWord))
+                }
+            }
 
             var layoutJob: Job? = null
+            // Small changes (a title the agent animates, a size) go out at most every PUBLISH_MS:
+            // each one rebuilds the dashboard, the widget and the notifications. A state change
+            // (blocked, done) still goes out at once.
+            var dirtySince = 0L
             try {
                 while (true) {
+                    val current = events
                     val next = select<Notification?> {
                         inbox.onReceive { it }
-                        events.closed.onAwait { null }
+                        eventsMode.onReceive { SWAP }
+                        current.closed.onAwait {
+                            // The filter gave out on its own (the main line is fine): full stream from now on.
+                            if (eventsFiltered && !main.closed.isCompleted) titleFilterBroken = true
+                            null
+                        }
                         main.closed.onAwait { null }
+                        if (dirtySince > 0) onTimeout((PUBLISH_MS - (System.currentTimeMillis() - dirtySince)).coerceAtLeast(0)) { FLUSH }
                     } ?: break
+                    if (next === SWAP) {
+                        swapEvents()
+                        continue
+                    }
+                    if (next === FLUSH) {
+                        dirtySince = 0
+                        publish(fleet, layout)
+                        continue
+                    }
                     when (val change = fleet.apply(next)) {
                         is FleetState.Change.Layout -> {
                             layoutJob?.cancel()
@@ -328,20 +420,26 @@ class ServerLink(
                             }
                         }
                         is FleetState.Change.StatusChanged -> {
+                            dirtySince = 0
                             publish(fleet, layout)
                             onStatus(_state.value, change)
                         }
                         FleetState.Change.None -> {}
-                        else -> publish(fleet, layout)
+                        FleetState.Change.Snapshot -> {
+                            dirtySince = 0
+                            publish(fleet, layout)
+                        }
+                        else -> if (dirtySince == 0L) dirtySince = System.currentTimeMillis()
                     }
                 }
             } finally {
-                pump.cancel()
+                pump?.cancel()
                 layoutJob?.cancel()
                 _state.update { it.copy(connection = null) }
             }
             throw java.io.IOException(L10n.str(R.string.core_hc_connection_dropped))
         } finally {
+            pump?.cancel()
             events.close()
             main.close()
             ssh.close()
@@ -380,6 +478,18 @@ class ServerLink(
     companion object {
         private const val TAG = "Rebanho"
         private val BACKOFF = listOf(1, 2, 4, 8, 15, 30)
+
+        /** How long small fleet changes wait to go out together. */
+        private const val PUBLISH_MS = 250L
+        /** Marks "the app went to or came from the background" in the session's select. */
+        private val SWAP = Notification("rebanho.swap", kotlinx.serialization.json.JsonObject(emptyMap()))
+        /**
+         * Appended to the `hc connect` command for the background events: drops the title
+         * events (JSON escapes quotes inside strings, so this only matches the event type).
+         */
+        private const val TITLE_FILTER = " | grep --line-buffered -v '\"type\":\"title\"'"
+        /** Marks "time to publish" in the session's select. */
+        private val FLUSH = Notification("rebanho.flush", kotlinx.serialization.json.JsonObject(emptyMap()))
 
         /** About two minutes of trying (1+2+4+8+15+30+30 s between eight attempts). */
         const val GIVE_UP_AFTER = 8

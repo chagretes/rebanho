@@ -1,0 +1,3 @@
+• Consomme beaucoup moins de batterie et de données en arrière-plan : un terminal ouvert libère son flux après 20 s hors de l'app, les animations de titre sont filtrées sur l'ordinateur et le keepalive SSH est espacé. Les alertes bloqué et terminé restent instantanées.
+• L'écran reste allumé seulement tant qu'un terminal montre de l'activité (plus 5 minutes), pas indéfiniment.
+• L'actualisation des mods et la file d'envoi se mettent en pause au repos ; moins de redessins et de notifications.

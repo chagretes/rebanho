@@ -266,6 +266,7 @@ class HerdrRepository(private val settings: Settings, private val scope: Corouti
             if (!relayedTwice(m, c.terminal.address, directCores(links.value.map { it.state.value }))) _statusChanges.tryEmit(AgentChange(m, c))
         } }
         old.values.filter { l -> next.none { it === l } }.forEach { it.stop() }
+        next.forEach { it.background = background }
         links.value = next
         _servers.value = saved
         _activeServer.value = settings.host.id
@@ -285,6 +286,13 @@ class HerdrRepository(private val settings: Settings, private val scope: Corouti
 
     /** Drops every live connection and connects again now: the phone changed networks. */
     fun reconnect() = links.value.forEach { it.reconnect() }
+
+    /** The app went off screen (true) or came back: the links pace their keepalives to it. */
+    var background = false
+        set(value) {
+            field = value
+            links.value.forEach { it.background = value }
+        }
 
     fun refreshMods(id: String? = null) = links.value.filter { id == null || it.id == id }.forEach { it.refreshMods() }
 

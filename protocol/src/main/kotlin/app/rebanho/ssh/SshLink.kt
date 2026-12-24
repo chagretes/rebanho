@@ -116,7 +116,7 @@ class SshLink(
             s.setConfig("MaxAuthTries", "2")
             s.userInfo = PasswordAnswers(password)
         }
-        s.setServerAliveInterval(15_000)
+        s.setServerAliveInterval(keepAliveMs)
         s.setServerAliveCountMax(3)
         try {
             s.connect(timeoutMs)
@@ -146,10 +146,11 @@ class SshLink(
     }
 
     /** A new `hc connect` on its own channel. Call [HcConnection.connect] next. */
-    fun openHc(name: String, onClosed: (Throwable?) -> Unit = {}): HcConnection {
+    /** [suffix]: shell text appended to the command, such as a filter for its output. */
+    fun openHc(name: String, suffix: String = "", onClosed: (Throwable?) -> Unit = {}): HcConnection {
         val s = session ?: error("not connected")
         val ch = s.openChannel("exec") as ChannelExec
-        ch.setCommand(target.command)
+        ch.setCommand(target.command + suffix)
         ch.setErrStream(System.err, true)
         val input = ch.inputStream
         val output = ch.outputStream
@@ -250,6 +251,16 @@ class SshLink(
     /** Remote port → local port, for what [forward] opened on this session. */
     val forwards = java.util.concurrent.ConcurrentHashMap<Int, Int>()
 
+    /**
+     * How often an idle link checks it's still there. Every check wakes the phone's radio, which
+     * then stays on for about ten seconds: in the background, a slower beat saves most of that.
+     */
+    @Volatile var keepAliveMs: Int = KEEPALIVE_FRONT
+        set(value) {
+            field = value
+            runCatching { session?.setServerAliveInterval(value) }
+        }
+
     fun close() {
         runCatching { session?.disconnect() }
         session = null
@@ -257,6 +268,11 @@ class SshLink(
     }
 
     companion object {
+        /** With the app on screen: a dead link shows up within a minute. */
+        const val KEEPALIVE_FRONT = 15_000
+        /** In the background (the app keeps the link for notifications): a gentler beat. */
+        const val KEEPALIVE_BACK = 60_000
+
         /** Single quotes for the shell. */
         fun quote(p: String) = "'" + p.replace("'", "'\\''") + "'"
 

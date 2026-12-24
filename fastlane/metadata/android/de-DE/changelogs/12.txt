@@ -1,0 +1,3 @@
+• Viel weniger Akku- und Datenverbrauch im Hintergrund: ein offenes Terminal gibt seinen Stream nach 20 s außerhalb der App frei, Titelanimationen werden auf dem Computer gefiltert und der SSH-Keepalive wird seltener. Blockiert- und Fertig-Meldungen kommen weiterhin sofort.
+• Der Bildschirm bleibt nur an, solange ein Terminal Aktivität zeigt (plus 5 Minuten), nicht dauerhaft.
+• Mod-Aktualisierung und Sendewarteschlange pausieren im Leerlauf; weniger Neuzeichnen und Benachrichtigungs-Updates.

@@ -1,0 +1,3 @@
+• Uses much less battery and data in the background: an open terminal releases its stream after 20 s away, terminal title animations are filtered on the computer, and the SSH keepalive slows down. Blocked and finished alerts still arrive instantly.
+• The screen stays on only while a terminal shows activity (plus 5 minutes), not forever.
+• Mods refresh and the send queue pause when idle; fewer redraws and notification updates.

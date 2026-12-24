@@ -85,6 +85,7 @@ class RebanhoApp : Application() {
         ProcessLifecycleOwner.get().lifecycle.addObserver(object : DefaultLifecycleObserver {
             override fun onStart(owner: LifecycleOwner) {
                 inForeground = true
+                repo.background = false
                 // Back on screen: every computer tries again now, the ones that gave up too.
                 repo.retryNow()
                 notifier.clearAll()
@@ -92,6 +93,7 @@ class RebanhoApp : Application() {
 
             override fun onStop(owner: LifecycleOwner) {
                 inForeground = false
+                repo.background = true
                 if (settings.keepConnected && settings.servers.any { it.isComplete }) {
                     runCatching { startForegroundService(Intent(this@RebanhoApp, ConnectionService::class.java)) }
                 } else {

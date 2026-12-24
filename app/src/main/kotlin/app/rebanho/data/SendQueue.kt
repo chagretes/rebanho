@@ -8,6 +8,9 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import org.json.JSONArray
 import org.json.JSONObject
@@ -31,7 +34,12 @@ class SendQueue(context: Context, private val repo: HerdrRepository, private val
     init {
         scope.launch { repo.herd.collect { tick(it) } }
         // An agent that never reports working (or a missed event) still gets the next one in time.
-        scope.launch { while (true) { delay(15_000); tick(repo.herd.value) } }
+        // Only while something waits: an empty queue never wakes the phone.
+        scope.launch {
+            _items.map { it.isNotEmpty() }.distinctUntilChanged().collectLatest { waiting ->
+                while (waiting) { delay(15_000); tick(repo.herd.value) }
+            }
+        }
     }
 
     fun add(key: String, text: String) {
