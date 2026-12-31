@@ -1,0 +1,3 @@
+• Dos terminales a la vez: arrastra la barra entre ellos para cambiar el tamaño; tócala para intercambiarlos, ponerlos uno encima del otro o igualar el tamaño.
+• Nuevo Diagnóstico en ajustes: errores, cierres y el registro reciente de la app, para compartir desde el móvil.
+• Corrige errores en segundo plano: el servicio de conexión ya no se corta tras 6 horas en Android 15, y un reinicio rechazado ya no cierra la app.

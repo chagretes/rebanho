@@ -110,4 +110,19 @@
     <string name="more_push_no_distributor">Dafür braucht es eine UnifiedPush-App auf dem Telefon, etwa ntfy (F-Droid oder Play Store). Installiere eine und schalte es dann wieder ein.</string>
     <string name="more_push_get_one">Apps ansehen</string>
     <string name="more_push_an_agent">ein Agent</string>
+    <string name="split_handle">Teilung anpassen</string>
+    <string name="split_swap">Plätze tauschen</string>
+    <string name="split_stacked">Übereinander</string>
+    <string name="split_side_by_side">Nebeneinander</string>
+    <string name="split_equal">Gleich groß</string>
+    <string name="diag_title">Diagnose</string>
+    <string name="diag_none">Keine Fehler aufgezeichnet</string>
+    <string name="diag_body">Fehler, Abstürze und das aktuelle Log dieser App, zum Weiterleiten an wer gerade hilft. Adressen und Benutzernamen deiner Computer sind verborgen; lies es vor dem Senden durch.</string>
+    <string name="diag_share">Teilen</string>
+    <string name="diag_copy">Kopieren</string>
+    <string name="diag_clear">Leeren</string>
+    <plurals name="diag_count">
+        <item quantity="one">%d Fehler aufgezeichnet</item>
+        <item quantity="other">%d Fehler aufgezeichnet</item>
+    </plurals>
 </resources>

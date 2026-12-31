@@ -1,0 +1,3 @@
+• Dois terminais ao mesmo tempo: arraste a barra entre eles para redimensionar; toque nela para trocar de lugar, empilhar um em cima do outro ou deixar do mesmo tamanho.
+• Novo Diagnóstico nas configurações: erros, travamentos e o log recente do app, para compartilhar pelo celular.
+• Corrige erros em segundo plano: o serviço de conexão não é mais cortado após 6 horas no Android 15, e um religamento recusado não derruba mais o app.

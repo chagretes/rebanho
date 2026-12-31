@@ -53,7 +53,9 @@ terminals run in a native emulator, with shortcuts for what you use most with ag
     computer.
   - **Restart agent:** quits a stuck agent and brings it back on the same conversation, or first
     has it write a handoff and starts a new one from it.
-- **Two terminals side by side** on wide screens ("Open beside" in a terminal's menu).
+- **Two terminals at once** on wide screens ("Open beside" in a terminal's menu): drag the bar between
+  them to resize, tap it to swap them or stack one above the other.
+- **Diagnostics** in settings: errors, crashes and the app's recent log, to share straight from the phone.
 - **Widget and quick settings tile** with how many agents need you; tapping opens the one asking.
 - **App lock** with fingerprint, face or PIN, also asked before answering from the lock screen.
 - **Reconnects right away** when the network changes (Wi-Fi ↔ mobile data).

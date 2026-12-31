@@ -45,6 +45,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -122,6 +123,10 @@ class MainActivity : ComponentActivity() {
     private val handleBeside = TerminalHandle()
     private var focusBeside by mutableStateOf(false)
     private var besideShown = false
+    /** The split's layout: the second terminal shown first, the first pane's share, stacked or side by side. */
+    private var besideFirst by mutableStateOf(false)
+    private var besideShare by mutableFloatStateOf(0.5f)
+    private var besideStacked by mutableStateOf(false)
     /** The terminal the keyboard and the gamepad talk to. */
     private val active get() = if (focusBeside && besideShown) handleBeside else handle
     private val stick = StickReader(onAction = { onPad(it) }, onScroll = { active.sink?.scroll(it) })
@@ -143,6 +148,8 @@ class MainActivity : ComponentActivity() {
         WindowCompat.setDecorFitsSystemWindows(window, false)
         fullScreen = app.settings.immersive
         showSpaces = app.settings.showSpaces
+        besideShare = app.settings.besideShare
+        besideStacked = app.settings.besideStacked
         applyImmersive()
         selected = app.settings.lastTerminal
         gamepadConnected = hasGamepad()
@@ -567,19 +574,41 @@ class MainActivity : ComponentActivity() {
                             dashboard(Modifier.width(listWidth).fillMaxHeight())
                             Spacer(Modifier.width(1.dp).fillMaxHeight().background(Palette.line))
                         }
-                        terminalPane(Modifier.weight(1f).fillMaxHeight().tapFocus { focusBeside = false }, false)
-                        Spacer(Modifier.width(2.dp).fillMaxHeight().background(if (focusBeside) Palette.accent else Palette.line))
-                        Box(Modifier.weight(1f).fillMaxHeight().tapFocus { focusBeside = true }) {
-                            val (bm, bt) = besideFound
-                            TerminalPane(
-                                terminal = bt, key = beside!!, connection = bm.connection, voiceServer = null,
-                                compact = compact, immersive = false, handle = handleBeside,
-                                paletteOpen = false, onPaletteClose = {},
-                                onBack = { beside = null; focusBeside = false },
-                                onToggleImmersive = {}, onPickImage = {}, onTakePhoto = {},
-                                pendingImage = null, onImageHandled = {},
-                            )
+                        val main: @Composable (Modifier) -> Unit = { m -> terminalPane(m.tapFocus { focusBeside = false }, false) }
+                        val other: @Composable (Modifier) -> Unit = { m ->
+                            Box(m.tapFocus { focusBeside = true }) {
+                                val (bm, bt) = besideFound
+                                TerminalPane(
+                                    terminal = bt, key = beside!!, connection = bm.connection, voiceServer = null,
+                                    compact = compact, immersive = false, handle = handleBeside,
+                                    paletteOpen = false, onPaletteClose = {},
+                                    onBack = { beside = null; focusBeside = false },
+                                    onToggleImmersive = {}, onPickImage = {}, onTakePhoto = {},
+                                    pendingImage = null, onImageHandled = {},
+                                )
+                            }
                         }
+                        SplitPanes(
+                            stacked = besideStacked,
+                            share = besideShare,
+                            swapped = besideFirst,
+                            focusA = !focusBeside,
+                            onShare = { besideShare = it },
+                            onShareDone = { app.settings.besideShare = besideShare },
+                            // Each terminal keeps its size when they trade places.
+                            onSwap = {
+                                besideFirst = !besideFirst
+                                besideShare = 1f - besideShare
+                                app.settings.besideShare = besideShare
+                            },
+                            onToggleStacked = {
+                                besideStacked = !besideStacked
+                                app.settings.besideStacked = besideStacked
+                            },
+                            a = main,
+                            b = other,
+                            modifier = Modifier.weight(1f).fillMaxHeight(),
+                        )
                     }
                 } else if (wide) {
                     besideShown = false

@@ -54,7 +54,9 @@ terminais rodam num emulador nativo, com atalhos para o que mais se usa com agen
     computador.
   - **Reiniciar agente:** encerra um agente travado e o traz de volta na mesma conversa, ou antes
     pede que ele escreva um handoff e começa uma conversa nova a partir dele.
-- **Dois terminais lado a lado** em telas largas ("Abrir ao lado" no menu do terminal).
+- **Dois terminais ao mesmo tempo** em telas largas ("Abrir ao lado" no menu do terminal): arraste a
+  barra entre eles para redimensionar, toque nela para trocar de lugar ou empilhar um em cima do outro.
+- **Diagnóstico** nas configurações: erros, travamentos e o log recente do app, para compartilhar pelo celular.
 - **Widget e bloco de configurações rápidas** com quantos agentes precisam de você; tocar abre
   o que está pedindo.
 - **Bloqueio do app** com digital, rosto ou PIN, pedido também antes de responder pela tela de

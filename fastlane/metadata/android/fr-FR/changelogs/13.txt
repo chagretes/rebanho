@@ -1,0 +1,3 @@
+• Deux terminaux à la fois : faites glisser la barre entre eux pour les redimensionner ; touchez-la pour les échanger, les empiler ou leur donner la même taille.
+• Nouveau Diagnostic dans les réglages : erreurs, plantages et journal récent de l'app, à partager depuis le téléphone.
+• Corrige des erreurs en arrière-plan : le service de connexion n'est plus coupé après 6 h sous Android 15, et un redémarrage refusé ne fait plus planter l'app.

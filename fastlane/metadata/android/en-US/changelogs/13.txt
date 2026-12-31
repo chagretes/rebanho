@@ -1,0 +1,3 @@
+• Two terminals at once: drag the bar between them to resize; tap it to swap places, stack one above the other, or make them the same size.
+• New Diagnostics in settings: errors, crashes and the app's recent log, to share from the phone.
+• Fixes background errors: the connection service is no longer cut after 6 hours on Android 15, and a refused restart no longer crashes the app.

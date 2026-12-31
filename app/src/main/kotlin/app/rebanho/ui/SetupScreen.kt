@@ -9,6 +9,9 @@ import android.content.Intent
 import android.widget.Toast
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -291,6 +294,8 @@ fun SetupScreen(onBack: (() -> Unit)?, startNew: Boolean = false) {
             PushRow()
 
             LanguageRow()
+
+            DiagnosticsRow()
 
             current.pinnedFingerprint?.let {
                 Text(stringResource(R.string.main_trusted_key, it), color = Palette.muted, fontSize = 12.sp, fontFamily = Mono)
@@ -582,4 +587,56 @@ private fun PushRow() {
             dismissButton = { androidx.compose.material3.TextButton(onClick = { pick = null }) { Text(stringResource(R.string.more_cancel)) } },
         )
     }
+}
+
+/** Settings row: what went wrong, to read and send on from the phone itself. */
+@Composable
+private fun DiagnosticsRow() {
+    val context = LocalContext.current
+    var open by remember { mutableStateOf(false) }
+    var count by remember { mutableStateOf(app.rebanho.Diagnostics.count()) }
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        modifier = Modifier.fillMaxWidth().clip(rounded(8)).clickable { open = true }.padding(vertical = 6.dp),
+    ) {
+        Column(Modifier.weight(1f)) {
+            Text(stringResource(R.string.diag_title))
+            Text(
+                if (count == 0) stringResource(R.string.diag_none) else pluralStringResource(R.plurals.diag_count, count, count),
+                color = Palette.muted, fontSize = 13.sp,
+            )
+        }
+    }
+    if (!open) return
+    var report by remember { mutableStateOf<String?>(null) }
+    LaunchedEffect(Unit) {
+        report = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { app.rebanho.Diagnostics.report(context) }
+    }
+    AlertDialog(
+        onDismissRequest = { open = false },
+        title = { Text(stringResource(R.string.diag_title)) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(stringResource(R.string.diag_body), color = Palette.muted, fontSize = 13.sp)
+                val text = report
+                if (text == null) CircularProgressIndicator(Modifier.padding(8.dp))
+                else androidx.compose.foundation.text.selection.SelectionContainer {
+                    Text(
+                        text, fontFamily = Mono, fontSize = 10.sp, lineHeight = 13.sp,
+                        modifier = Modifier.fillMaxWidth().heightIn(max = 420.dp).clip(rounded(8)).background(Palette.surface2)
+                            .verticalScroll(rememberScrollState()).horizontalScroll(rememberScrollState()).padding(8.dp),
+                    )
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(enabled = report != null, onClick = { report?.let { share(context, it) } }) { Text(stringResource(R.string.diag_share)) }
+        },
+        dismissButton = {
+            Row {
+                TextButton(enabled = report != null, onClick = { report?.let { copy(context, "rebanho", it) } }) { Text(stringResource(R.string.diag_copy)) }
+                TextButton(onClick = { app.rebanho.Diagnostics.clear(); count = 0; open = false }) { Text(stringResource(R.string.diag_clear)) }
+            }
+        },
+    )
 }

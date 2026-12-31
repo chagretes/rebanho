@@ -11,6 +11,7 @@ import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -549,6 +550,9 @@ private fun TopBar(
     tools: @Composable () -> Unit,
     menus: @Composable () -> Unit,
 ) {
+    // A narrow pane (one side of a split): the name keeps its room, image and full screen step aside.
+    BoxWithConstraints(Modifier.fillMaxWidth()) {
+    val narrow = maxWidth < 360.dp
     Row(
         Modifier.fillMaxWidth().height(if (compact) 40.dp else 52.dp).background(Palette.surface).padding(horizontal = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -572,7 +576,7 @@ private fun TopBar(
         }
         Box {
             if (sending) CircularProgressIndicator(Modifier.padding(12.dp).width(20.dp).height(20.dp), strokeWidth = 2.dp)
-            else IconButton(onClick = actions.onImage) { Icon(Icons.Default.Image, stringResource(R.string.main_cd_send_image)) }
+            else if (!narrow) IconButton(onClick = actions.onImage) { Icon(Icons.Default.Image, stringResource(R.string.main_cd_send_image)) }
             menus()
         }
         IconButton(onClick = actions.onKeyboard) { Icon(Icons.Default.Keyboard, stringResource(R.string.main_cd_keyboard)) }
@@ -580,9 +584,10 @@ private fun TopBar(
             IconButton(onClick = actions.onTools) { Icon(Icons.Default.MoreVert, stringResource(R.string.more_tools)) }
             tools()
         }
-        IconButton(onClick = actions.onToggleImmersive) {
+        if (!narrow) IconButton(onClick = actions.onToggleImmersive) {
             Icon(if (immersive) Icons.Default.FullscreenExit else Icons.Default.Fullscreen, stringResource(R.string.main_cd_fullscreen))
         }
+    }
     }
 }
 

@@ -12,6 +12,7 @@ import app.rebanho.data.Settings
 import app.rebanho.service.ConnectionService
 import app.rebanho.service.Notifier
 import app.rebanho.ssh.SshLink
+import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -20,7 +21,12 @@ import org.bouncycastle.jce.provider.BouncyCastleProvider
 import java.security.Security
 
 class RebanhoApp : Application() {
-    val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+    /**
+     * Work that outlives a screen. A failure in one job is logged and stays there: in the
+     * background, an uncaught one would take the whole app down out of sight.
+     */
+    val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate +
+        CoroutineExceptionHandler { _, e -> Diagnostics.record("background job", e) })
     lateinit var settings: Settings
         private set
     lateinit var repo: HerdrRepository
@@ -34,6 +40,7 @@ class RebanhoApp : Application() {
 
     override fun onCreate() {
         super.onCreate()
+        Diagnostics.install(this)
         L10n.init(this)
         instance = this
         // Android ships a stripped "BC" provider; put the full one in its place for JSch.
@@ -96,6 +103,7 @@ class RebanhoApp : Application() {
                 repo.background = true
                 if (settings.keepConnected && settings.servers.any { it.isComplete }) {
                     runCatching { startForegroundService(Intent(this@RebanhoApp, ConnectionService::class.java)) }
+                        .onFailure { Diagnostics.record("start background service", it) }
                 } else {
                     repo.stop()
                 }

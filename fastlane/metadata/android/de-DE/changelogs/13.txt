@@ -1,0 +1,3 @@
+• Zwei Terminals gleichzeitig: Leiste dazwischen ziehen, um die Größe zu ändern; antippen, um sie zu tauschen, übereinander zu legen oder gleich groß zu machen.
+• Neu: Diagnose in den Einstellungen mit Fehlern, Abstürzen und dem aktuellen Log der App, direkt vom Handy teilbar.
+• Behebt Fehler im Hintergrund: Der Verbindungsdienst wird auf Android 15 nicht mehr nach 6 Stunden beendet, und ein abgelehnter Neustart lässt die App nicht mehr abstürzen.

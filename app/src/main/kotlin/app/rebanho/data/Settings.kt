@@ -170,6 +170,15 @@ class Settings(private val context: Context) {
         get() = prefs.getFloat("spacesSplit", 0.5f)
         set(v) = prefs.edit().putFloat("spacesSplit", v).apply()
 
+    /** Two terminals at once: the first one's share of the space, and one above the other or side by side. */
+    var besideShare: Float
+        get() = prefs.getFloat("besideShare", 0.5f)
+        set(v) = prefs.edit().putFloat("besideShare", v).apply()
+
+    var besideStacked: Boolean
+        get() = prefs.getBoolean("besideStacked", false)
+        set(v) = prefs.edit().putBoolean("besideStacked", v).apply()
+
     /**
      * Saved prompts, sent from the compose box with one tap. The first read seeds a few in the
      * app's language; after that they're the person's.

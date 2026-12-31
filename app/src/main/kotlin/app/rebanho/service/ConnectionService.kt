@@ -14,6 +14,7 @@ import android.os.IBinder
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
+import app.rebanho.Diagnostics
 import app.rebanho.L10n
 import app.rebanho.R
 import app.rebanho.RebanhoApp
@@ -38,10 +39,23 @@ class ConnectionService : Service() {
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         val app = application as RebanhoApp
         val first = build(app, L10n.str(R.string.core_notif_connecting))
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-            startForeground(ID, first, ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC)
-        } else {
-            startForeground(ID, first)
+        // The system can refuse: a sticky restart in the background, or the daily allowance used up.
+        // Throwing here would crash the app out of sight; staying away until it opens is enough.
+        val started = runCatching {
+            when {
+                // An SSH link held open for as long as the person wants: no type fits better, and
+                // dataSync gets cut after 6 hours a day on Android 15.
+                Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE ->
+                    startForeground(ID, first, ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE)
+                Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q ->
+                    startForeground(ID, first, ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC)
+                else -> startForeground(ID, first)
+            }
+        }
+        if (started.isFailure) {
+            Diagnostics.record("foreground refused", started.exceptionOrNull()!!)
+            stopSelf()
+            return START_NOT_STICKY
         }
         app.repo.start()
         shownText = null
@@ -84,6 +98,12 @@ class ConnectionService : Service() {
             }
         }
         return START_STICKY
+    }
+
+    /** Time's up for this type (Android 15): stop now, or the system calls it a crash. */
+    override fun onTimeout(startId: Int, fgsType: Int) {
+        Diagnostics.record("foreground timeout", IllegalStateException("type $fgsType"))
+        stopSelf()
     }
 
     override fun onDestroy() {
